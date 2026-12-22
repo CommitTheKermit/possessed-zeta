@@ -1,0 +1,227 @@
+/** 확장 프로그램을 진짜 크롬에 띄우고, 제타 주소에는 흉내 화면을 돌려준다. 제타 서버에는 아무것도 가지 않는다. */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, beforeEach, test } from 'node:test';
+import { build } from 'esbuild';
+import { chromium, type BrowserContext, type Frame, type Page } from 'playwright';
+
+const dist = new URL('../dist', import.meta.url).pathname;
+const errors: string[] = [];
+let browser: BrowserContext;
+let page: Page;
+let zeta: Frame;
+
+declare global {
+  interface Window {
+    fake: { sent: string[]; draft(): string; go(room: string): void; stream(text: string | null): void; add(text: string): void };
+  }
+}
+
+before(async () => {
+  const script = await build({
+    entryPoints: [new URL('./fake-zeta/room.tsx', import.meta.url).pathname],
+    bundle: true, write: false, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },
+  });
+  const css = await readFile(new URL('./fake-zeta/room.css', import.meta.url), 'utf8');
+  const frame = `<!doctype html><meta charset="utf-8"><style>${css}</style><div id="root"></div><script>${script.outputFiles[0]!.text.replaceAll('</script', '<\\/script')}</script>`;
+  const top = `<!doctype html><style>body{margin:0}iframe{border:0;width:100%;height:100vh;display:block}</style>
+    <iframe src="https://frame.pingpong.ai/v2/index.html" sandbox="allow-scripts allow-same-origin"></iframe>`;
+  browser = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    viewport: { width: 900, height: 760 },
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+  });
+  await browser.route('**/*', (route) => {
+    const { hostname } = new URL(route.request().url());
+    const body = { 'zeta-ai.io': top, 'frame.pingpong.ai': frame }[hostname];
+    return body ? route.fulfill({ contentType: 'text/html', body }) : route.abort();
+  });
+});
+after(() => browser?.close());
+
+beforeEach(async () => {
+  await page?.close();
+  errors.length = 0;
+  page = await browser.newPage();
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (line) => line.type() === 'error' && errors.push(line.text()));
+  await page.goto('https://zeta-ai.io/ko/rooms/test');
+  zeta = page.frames().find((frame) => frame.url().includes('pingpong'))!;
+  await button('이브의 속마음').waitFor();
+});
+
+const button = (name: string) => zeta.getByRole('button', { name, exact: true });
+const characterInput = () => zeta.getByLabel('이브의 말이나 *행동*');
+const shot = (name: string) => page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
+
+async function becomeEve() {
+  await button('이브의 속마음').click();
+  await button('이브로 계속하기').click();
+  await characterInput().waitFor();
+  await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+}
+
+async function writeAsEve(text: string) {
+  await characterInput().fill(text);
+  await characterInput().press('Enter');
+  await zeta.locator('.zp-text p', { hasText: 'Guest의 반응' }).last().waitFor();
+}
+
+/** 글이 화면 안에 실제로 보이는가. 목록이 늘어난 높이를 다시 재지 못하면 입력창 뒤로 숨는다. */
+async function assertInView(text: string) {
+  const target = zeta.getByText(text).last();
+  const bottom = await zeta.getByRole('log').evaluate((log) => log.getBoundingClientRect().bottom);
+  const started = Date.now();
+  let lowest = Infinity;
+  while (Date.now() - started < 2000) {
+    lowest = await target.evaluate((node) => node.getBoundingClientRect().bottom);
+    if (lowest <= bottom) return;
+    await page.waitForTimeout(20);
+  }
+  assert.fail(`"${text}" 의 아래 끝 ${lowest} 이 목록의 아래 끝 ${bottom} 보다 아래에 있다`);
+}
+
+test('속마음에서 빙의로, 이어 쓰고 돌아오면 제타 입력창이 채워진다', async () => {
+  await shot('1-door');
+  assert.equal(await zeta.locator('.zp-door').count(), 1);
+  assert.equal(await zeta.locator('.zp-door').evaluate((door) => door.previousElementSibling?.textContent), '스냅샷');
+
+  await button('이브의 속마음').click();
+  await button('이브로 계속하기').waitFor();
+  await shot('2-peek');
+
+  await button('이브로 계속하기').click();
+  await characterInput().waitFor();
+  await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+  assert.equal(await zeta.getByTestId('composer-input-box').isVisible(), false);
+  assert.equal(await characterInput().evaluate((input) => document.activeElement === input), true);
+  await shot('3-possessed');
+
+  await writeAsEve('늦은 만큼, 천천히 와.');
+  assert.equal(await characterInput().inputValue(), '');
+  await writeAsEve('*우산을 건넨다*');
+  await assertInView('Guest의 반응');
+  await shot('4-wrote');
+
+  await button('Guest로 돌아가기').click();
+  await button('이브로 있었던 동안').waitFor();
+  await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+  const filled = '@이브: 늦은 만큼, 천천히 와.\n@내레이터: 우산을 건넨다';
+  assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), filled);
+  assert.equal(await zeta.evaluate(() => window.fake.draft()), filled, 'React 쪽 초안도 같아야 보내기가 된다');
+  assert.equal(await zeta.getByTestId('chat-send-button').isEnabled(), true);
+  assert.deepEqual(await zeta.evaluate(() => window.fake.sent), [], '확장 프로그램은 보내지 않는다');
+
+  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor();
+
+  await button('이브로 있었던 동안').click();
+  await zeta.getByText('이 글은 이 브라우저에만 남아요').waitFor();
+  await assertInView('이 글은 이 브라우저에만 남아요');
+  await shot('5-returned');
+
+  await zeta.getByTestId('chat-send-button').click(); // 사람이 누른다
+  assert.deepEqual(await zeta.evaluate(() => window.fake.sent), [filled]);
+  await zeta.evaluate(() => window.fake.add('고마워.'));
+  await button('이브의 속마음').waitFor();
+  assert.equal(await zeta.getByText('보내면 이 내용이').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('새로고침해도 빙의한 글이 같은 메시지에 남아 있다', async () => {
+  await becomeEve();
+  await writeAsEve('기억해 둬.');
+  await button('Guest로 돌아가기').click();
+  await button('이브로 있었던 동안').waitFor();
+  await page.reload();
+  zeta = page.frames().find((frame) => frame.url().includes('pingpong'))!;
+  await button('이브로 있었던 동안').click();
+  await zeta.locator('.zp-passage', { hasText: '기억해 둬.' }).waitFor();
+});
+
+test('아무것도 쓰지 않고 돌아오면 입력창을 건드리지 않는다', async () => {
+  await zeta.locator('textarea[name="message"]').fill('쓰던 글');
+  await becomeEve();
+  await button('Guest로 돌아가기').click();
+  await button('이브의 속마음').waitFor();
+  assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '쓰던 글');
+});
+
+test('쓰던 글은 앞에 남아 캐릭터의 말로 바뀌지 않는다', async () => {
+  await zeta.locator('textarea[name="message"]').fill('쓰던 글');
+  await becomeEve();
+  await writeAsEve('가자.');
+  await button('Guest로 돌아가기').click();
+  await button('이브의 속마음').waitFor();
+  assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '쓰던 글\n@이브: 가자.');
+});
+
+test('다시 뽑은 답으로 넘기면 보이는 답의 캐릭터를 따른다', async () => {
+  await button('Next answer').click();
+  await button('카이의 속마음').waitFor();
+  assert.equal(await zeta.locator('.zp-door').count(), 1);
+});
+
+test('위로 멀리 갔다 와도 빙의한 글이 다시 붙는다', async () => {
+  await becomeEve();
+  await writeAsEve('여기 있어.');
+  await zeta.getByRole('log').evaluate((log) => log.scrollTo(0, -2000));
+  await zeta.locator('.zp-thread').waitFor({ state: 'detached' });
+  await zeta.getByRole('log').evaluate((log) => log.scrollTo(0, 0));
+  await zeta.locator('.zp-thread', { hasText: '여기 있어.' }).waitFor();
+  assert.equal(await zeta.locator('.zp-thread').count(), 1);
+});
+
+test('위로 올려 보는 동안에는 지난 메시지에 속마음 단추가 붙지 않는다', async () => {
+  await zeta.getByRole('log').evaluate((log) => log.scrollTo(0, -2000));
+  await zeta.locator('.zp-door').waitFor({ state: 'detached' });
+  await page.waitForTimeout(200);
+  assert.equal(await zeta.locator('.zp-door').count(), 0);
+});
+
+test('답이 나오는 동안에는 단추가 없고, 끝나면 새 답에 붙는다', async () => {
+  await zeta.evaluate(() => window.fake.stream('비가'));
+  await zeta.locator('.zp-door').waitFor({ state: 'detached' });
+  await zeta.evaluate(() => window.fake.add('비가 그쳤어.'));
+  await button('이브의 속마음').waitFor();
+  assert.equal(await zeta.locator('.zp-door').count(), 1);
+});
+
+test('빙의한 채 다른 방으로 가면 제타 입력창이 돌아온다', async () => {
+  await becomeEve();
+  await writeAsEve('가지 마.');
+  await zeta.evaluate(() => window.fake.go('b'));
+  await button('로웰의 속마음').waitFor();
+  assert.equal(await zeta.getByTestId('composer-input-box').isVisible(), true);
+  await zeta.evaluate(() => window.fake.go('a'));
+  await button('이브로 있었던 동안').waitFor();
+});
+
+test('한글을 조합하는 중의 Enter 로는 보내지 않는다', async () => {
+  await becomeEve();
+  await characterInput().fill('안녀');
+  await characterInput().evaluate((input) =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })),
+  );
+  await page.waitForTimeout(100);
+  assert.equal(await characterInput().inputValue(), '안녀');
+});
+
+test('좁은 화면에서도 옆으로 넘치지 않는다', async () => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await becomeEve();
+  await writeAsEve('좁아도 괜찮아. 천천히, 끝까지 다 말해 줘.');
+  await assertInView('Guest의 반응');
+  await shot('6-narrow');
+  await button('Guest로 돌아가기').click();
+  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor();
+  await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+  await shot('7-narrow-returned');
+  const snapshot = await button('스냅샷').locator('span').evaluate((label) => label.getClientRects().length);
+  assert.equal(snapshot, 1, '제타의 단추 글자가 두 줄로 꺾이면 안 된다');
+  const overflow = await zeta.evaluate(() => {
+    const ours = [...document.querySelectorAll('.zp, .zp *')].map((node) => node.getBoundingClientRect().right);
+    return Math.max(...ours) - innerWidth;
+  });
+  assert.ok(overflow <= 0, `${overflow}px 넘친다`);
+});

@@ -1,0 +1,23 @@
+/* 흉내 화면에 쓰는 만큼만 제타의 모양을 옮겼다 */
+* { box-sizing: border-box; }
+body { margin: 0; background: #151516; color: #e5e7eb; font: 15px/19.2px 'Pretendard Variable', 'Apple SD Gothic Neo', sans-serif; }
+button { border: 0; background: none; color: inherit; font: inherit; padding: 0; }
+p { margin: 0; }
+main { display: flex; flex-direction: column; height: 100vh; max-width: 768px; margin: 0 auto; }
+[role='log'] { flex: 1; min-height: 0; overflow-anchor: none; overflow-x: clip; }
+.flex { display: flex; } .flex-col { flex-direction: column; } .flex-row { flex-direction: row; } .flex-col-reverse { flex-direction: column-reverse; }
+.items-start { align-items: flex-start; } .items-center { align-items: center; } .items-end { align-items: flex-end; }
+.overflow-y-auto { overflow-y: auto; } .shrink-0 { flex-shrink: 0; } .w-full { width: 100%; }
+.relative { position: relative; } .absolute { position: absolute; } .top-0 { top: 0; } .left-0 { left: 0; }
+.ml-auto { margin-left: auto; } .mb-auto { margin-bottom: auto; }
+.gap-1 { gap: 4px; } .gap-1\.5 { gap: 6px; } .gap-2 { gap: 8px; }
+.p-2 { padding: 8px; } .px-2 { padding-inline: 8px; } .py-1 { padding-block: 4px; } .py-2 { padding-block: 8px; } .py-3 { padding-block: 12px; } .pl-2 { padding-left: 8px; } .pr-2 { padding-right: 8px; }
+.size-8 { width: 32px; height: 32px; border-radius: 50%; } .size-4 { width: 16px; height: 16px; flex: none; }
+.caption1 { font-size: 12px; line-height: 16px; color: rgb(255 255 255 / .7); }
+.chat { white-space: pre-wrap; color: #fff; } .chat em, .narrator .chat { color: rgb(255 255 255 / .7); }
+.bubble { max-width: 506px; padding: 8px 12px; border-radius: 16px; }
+.left { background: #212122; border-top-left-radius: 0; } .right { background: #4e6946; border-top-right-radius: 0; }
+.slides { overflow: hidden; } .track { display: flex; align-items: flex-start; transition: transform .2s; } .slide { flex: none; width: 100%; }
+.snapshot, .round { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .08); }
+[data-testid='composer-input-box'] { flex: 1; display: flex; padding: 8px; border-radius: 24px; background: #212122; }
+textarea { flex: 1; field-sizing: content; border: 0; outline: 0; resize: none; background: none; color: #fff; font: inherit; padding: 6px 8px; }

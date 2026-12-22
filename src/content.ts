@@ -1,0 +1,274 @@
+/**
+ * 제타 채팅 화면에 빙의를 끼워 넣는다.
+ *
+ * 흐름: 속마음 보기(openPeek) -> 그 캐릭터로 계속하기(becomeCharacter) -> 이어 쓰기(write) -> 돌아가기(leave)
+ *
+ * 제타는 화면을 수시로 지웠다가 다시 그린다. 그래서 "무엇을 붙일지"는 늘 session 과 passages 에 두고,
+ * 화면이 바뀔 때마다 attach 가 빠진 것만 다시 붙인다.
+ */
+import { act, inZeta, passageOf, peek, possess, type Passage, type Session } from './session.ts';
+import { toZetaInput } from './speech.ts';
+import { loadPassages, savePassage } from './store.ts';
+import {
+  actions,
+  blink,
+  characterComposer,
+  chip,
+  door,
+  eyeText,
+  folded,
+  nameWith,
+  note,
+  thread,
+  type CharacterComposer,
+} from './view.ts';
+import { sampleWriter, type Scene, type Writer } from './writer.ts';
+import * as zeta from './zeta.ts';
+
+const writer: Writer = sampleWriter;
+const SEND_TIP = '보내면 이 내용이 제타 대화에 남아요. 고쳐도 됩니다.';
+
+let session: Session = inZeta;
+let passages = new Map<string, Passage>();
+/** 속마음을 연 순간의 장면. 빙의가 끝날 때까지 바꾸지 않는다. */
+let scene: Scene | null = null;
+let face: string | null = null;
+let home: HTMLElement | null = null;
+let composer: CharacterComposer | null = null;
+/** 글을 기다리는 동안 또 누르는 것을 막는다. */
+let waiting = false;
+let message = '';
+
+// ---- 흐름 ----
+
+/** 글쓴이에게 부탁하고 기다린다. 글을 받지 못하면 하던 자리에 그대로 둔다. */
+async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer: T) => void | Promise<void>) {
+  if (waiting) return false;
+  waiting = true;
+  message = waitingText;
+  attach();
+  try {
+    const answer = await job();
+    message = '';
+    await then(answer);
+    return true;
+  } catch (error) {
+    console.error('[빙의]', error);
+    message = '글을 받지 못했어요. 다시 눌러 주세요.';
+    return false;
+  } finally {
+    waiting = false;
+    attach();
+  }
+}
+
+function openPeek(anchor: string) {
+  const speaker = lastSpeaker();
+  if (!speaker) return;
+  const now = readScene(speaker.who);
+  scene = now;
+  face = speaker.face;
+  home = zeta.log();
+  void ask(
+    `${now.who}의 마음을 들여다보는 중`,
+    () => writer.peek(now),
+    (thought) => {
+      session = peek(anchor, now.who, thought);
+      zeta.scrollToLatest();
+    },
+  );
+}
+
+function closePeek() {
+  session = inZeta;
+  attach();
+}
+
+function becomeCharacter() {
+  const now = scene;
+  if (!now) return;
+  void ask(
+    '눈을 감는 중',
+    () => writer.open(now),
+    (opening) =>
+      blink(() => {
+        session = possess(session, opening);
+        attach();
+        zeta.scrollToLatest();
+        composer?.focus();
+      }),
+  );
+}
+
+async function write(wish: string) {
+  const now = scene;
+  if (!now || session.kind !== 'possessing') return false;
+  const soFar = session.paragraphs;
+  return ask(
+    '이어 쓰는 중',
+    () => writer.act(now, soFar, wish),
+    (written) => {
+      session = act(session, wish, written);
+      zeta.scrollToLatest();
+    },
+  );
+}
+
+function leave() {
+  const now = scene;
+  if (!now || session.kind !== 'possessing') return;
+  const { anchor, paragraphs, wishes } = session;
+  const passage = passageOf(session, passages.get(anchor));
+  void ask(
+    '있었던 일을 줄이는 중',
+    async () => (passage ? writer.handBack(now, paragraphs, wishes) : []),
+    async (speeches) => {
+      if (session.kind !== 'possessing') return; // 기다리는 사이에 다른 방으로 갔다
+      if (passage) await keep(passage);
+      await blink(() => {
+        session = inZeta;
+        attach();
+      });
+      if (!passage) return;
+      zeta.fillComposer(toZetaInput(speeches));
+      message = SEND_TIP;
+    },
+  );
+}
+
+async function keep(passage: Passage) {
+  await savePassage(passage);
+  passages.set(passage.anchor, passage);
+}
+
+// ---- 장면 읽기 ----
+
+function lastSpeaker(): { who: string; face: string | null } | null {
+  const turn = zeta.items().flatMap(zeta.turnsIn).findLast((turn) => !turn.mine && turn.who !== null);
+  return turn?.who ? { who: turn.who, face: turn.face } : null;
+}
+
+/** 제타는 화면 가까이에 있는 대화만 그려 둔다. 여기서 읽는 것도 그만큼이다. */
+function readScene(who: string): Scene {
+  const turns = zeta.items().flatMap(zeta.turnsIn);
+  const me = turns.findLast((turn) => turn.mine && turn.who !== null)?.who ?? '나';
+  return { who, me, talk: turns.map((turn) => ({ who: turn.mine ? me : turn.who, text: turn.text })) };
+}
+
+// ---- 붙이기 ----
+
+/** 붙일 조각. mark 가 같으면 이미 붙은 것을 그대로 두고, before 가 없으면 칸 끝에 붙인다. */
+type Piece = { mark: string; before?: Element | null; draw: () => HTMLElement };
+
+function place(item: HTMLElement, name: string, piece: Piece | null) {
+  const old = item.querySelector<HTMLElement>(`[data-zp="${name}"]`);
+  if (!piece) return old?.remove();
+  const before = piece.before ?? null;
+  const parent = before?.parentElement ?? item;
+  const same = old?.dataset.mark === piece.mark;
+  if (same && old.parentElement === parent && old.nextElementSibling === before) return;
+  const next = same ? old : piece.draw();
+  next.dataset.zp = name;
+  next.dataset.mark = piece.mark;
+  if (!same) old?.remove();
+  parent.insertBefore(next, before);
+}
+
+function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
+  if (session.kind !== 'zeta' || !anchor || !zeta.isLatest(item) || zeta.isStreaming()) return null;
+  const speaker = lastSpeaker();
+  if (!speaker) return null;
+  return {
+    mark: `${speaker.who}:${anchor}:${waiting}:${message}`,
+    before: zeta.toolsIn(item),
+    draw: () => door(chip(`${speaker.who}의 속마음`, () => openPeek(anchor), speaker.face, waiting), note(message)),
+  };
+}
+
+function threadPiece(anchor: string | null): Piece | null {
+  if (session.kind === 'zeta' || session.anchor !== anchor) return null;
+  const { kind, who, paragraphs } = session;
+  if (kind === 'possessing') return { mark: `${kind}:${paragraphs.length}`, draw: () => thread(eyeText(paragraphs)) };
+  return {
+    mark: `${kind}:${waiting}:${message}`,
+    draw: () =>
+      thread(
+        eyeText(paragraphs),
+        actions(
+          chip(`${nameWith(who, '으로', '로')} 계속하기`, becomeCharacter, face, waiting),
+          chip('접기', closePeek, null, waiting),
+          note(message),
+        ),
+      ),
+  };
+}
+
+function passagePiece(anchor: string | null): Piece | null {
+  const passage = anchor ? passages.get(anchor) : undefined;
+  return passage ? { mark: `${passage.paragraphs.length}`, draw: () => folded(passage) } : null;
+}
+
+function attach() {
+  leaveIfRoomChanged();
+  if (message === SEND_TIP && zeta.isComposerEmpty()) message = ''; // 보냈거나 지웠다
+  for (const item of zeta.items()) {
+    const anchor = zeta.anchorOf(item);
+    place(item, 'door', doorPiece(item, anchor));
+    place(item, 'thread', threadPiece(anchor));
+    const below = item.querySelector(':scope > [data-zp="thread"]');
+    const passage = passagePiece(anchor);
+    place(item, 'passage', passage && { ...passage, before: below });
+  }
+  attachComposer();
+}
+
+function attachComposer() {
+  const possessing = session.kind === 'possessing';
+  document.documentElement.classList.toggle('zp-possessing', possessing);
+  if (!possessing || !scene) {
+    composer?.root.remove();
+    composer = null;
+    return;
+  }
+  composer ??= characterComposer(scene.who, scene.me, face, write, leave);
+  composer.status(message, waiting);
+  composer.root.style.setProperty('--zp-accent', zeta.accent());
+  const zetaBox = zeta.composer();
+  if (zetaBox && zetaBox.nextElementSibling !== composer.root) zetaBox.after(composer.root);
+}
+
+/** 다른 방으로 가면 대화 목록이 새로 생긴다. 쓰던 글은 남기고 원래 화면으로 돌린다. */
+function leaveIfRoomChanged() {
+  if (session.kind === 'zeta' || zeta.log() === home) return;
+  const passage = passageOf(session, passages.get(session.anchor));
+  session = inZeta;
+  if (passage) void keep(passage);
+}
+
+// ---- 시작 ----
+
+let scheduled = false;
+/** 여러 번 불러도 다음 그리기 전에 한 번만 붙인다. */
+function attachSoon() {
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(() => {
+    scheduled = false;
+    attach();
+  });
+}
+
+function isOurs(node: Node): boolean {
+  const element = node instanceof Element ? node : node.parentElement;
+  return element?.closest(`.${zeta.OURS}`) != null;
+}
+
+void loadPassages().then((loaded) => {
+  passages = loaded;
+  new MutationObserver((changes) => {
+    if (changes.some(({ target }) => !isOurs(target))) attachSoon();
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  // 다시 뽑은 답을 옆으로 넘기면 글은 그대로고 자리만 바뀐다
+  document.addEventListener('transitionend', attachSoon);
+  attach();
+});

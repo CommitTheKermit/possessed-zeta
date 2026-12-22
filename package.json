@@ -1,0 +1,28 @@
+{
+  "name": "zeta-possess",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "tsc",
+    "test": "node --test test/unit.test.ts",
+    "e2e": "npm run build && node --test test/e2e.test.ts"
+  },
+  "devDependencies": {
+    "@tanstack/react-virtual": "^3.15.4",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2"
+  }
+}

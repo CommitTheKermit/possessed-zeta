@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "빙의 for zeta",
+  "version": "0.1.0",
+  "description": "제타 대화 도중 상대 캐릭터의 속마음을 보고, 그 캐릭터가 되어 이야기를 이어 씁니다.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://frame.pingpong.ai/*"],
+      "all_frames": true,
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

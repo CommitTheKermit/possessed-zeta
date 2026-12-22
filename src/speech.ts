@@ -1,0 +1,28 @@
+/** 한 사람의 말. who 가 null 이면 지문(내레이터)이다. */
+export type Speech = { who: string | null; text: string };
+
+const NARRATOR = '내레이터';
+
+/**
+ * 제타 입력창이 알아듣는 "@화자: 글" 로 바꾼다.
+ * 제타는 @ 가 나올 때마다 화자가 바뀐다고 보므로, 글 안의 @ 는 지운다.
+ */
+export function toZetaInput(speeches: Speech[]): string {
+  return speeches
+    .map(({ who, text }) => ({ who: who ?? NARRATOR, text: text.replace(/[@＠]/g, '').trim() }))
+    .filter(({ text }) => text !== '')
+    .map(({ who, text }) => `@${who}: ${text}`)
+    .join('\n');
+}
+
+export type Piece = { kind: 'action' | 'line'; text: string };
+
+/** *별표* 안은 행동과 생각, 밖은 입 밖에 낸 대사다. 제타와 같은 규칙이다. */
+export function toPieces(paragraph: string): Piece[] {
+  return paragraph
+    .split(/(\*[^*]+\*)/)
+    .filter((part) => part !== '')
+    .map((part) =>
+      /^\*[^*]+\*$/.test(part) ? { kind: 'action', text: part.slice(1, -1) } : { kind: 'line', text: part },
+    );
+}

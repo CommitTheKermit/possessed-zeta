@@ -1,0 +1,219 @@
+/* 크기와 색은 제타 채팅 화면에서 잰 값이다(2026-12-22). --zeta-font-scale 은 제타의 글자 크기 설정이다. */
+@property --zp-open {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.zp,
+.zp * {
+  box-sizing: border-box;
+}
+.zp {
+  --zp-white-70: rgb(255 255 255 / 0.7);
+  --zp-white-50: rgb(255 255 255 / 0.5);
+  --zp-line: rgb(255 255 255 / 0.08);
+  color: #e5e7eb;
+  font-family: 'Pretendard Variable', Pretendard, sans-serif;
+}
+.zp [hidden] {
+  display: none;
+}
+.zp button {
+  cursor: pointer;
+}
+.zp button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.zp svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 눈 표시를 단 글: 제타의 지문 칸 */
+.zp-eye {
+  display: flex;
+  gap: 8px;
+  padding: 20px 20px 20px 16px;
+}
+.zp-text {
+  font-size: calc(15.008px * var(--zeta-font-scale, 1));
+  line-height: calc(19.2px * var(--zeta-font-scale, 1));
+  letter-spacing: -0.3px;
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.zp-text p {
+  margin: 0;
+}
+.zp-text p + p {
+  margin-top: calc(19.2px * var(--zeta-font-scale, 1));
+}
+.zp-text em {
+  font-style: italic;
+  color: var(--zp-white-70);
+  padding-right: 4px;
+}
+
+.zp-door,
+.zp-actions,
+.zp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+/* 남는 자리만 쓴다. 옆에 있는 제타의 단추를 누르지 않는다 */
+.zp-door {
+  flex: 1;
+}
+.zp-actions {
+  padding: 0 8px 8px 40px;
+  margin-top: -8px;
+}
+.zp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--zp-line);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.05);
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.zp-chip:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.zp-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.zp-chip-face {
+  padding-left: 6px;
+}
+.zp-face {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.zp-note,
+.zp-local {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--zp-white-50);
+}
+.zp-local {
+  padding-bottom: 12px;
+  text-align: center;
+}
+.zp-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px auto;
+  padding: 6px 10px;
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 500;
+}
+.zp-fold svg {
+  width: 12px;
+  height: 12px;
+}
+.zp-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* 캐릭터로 있는 동안: 앞선 대화는 물러나고 입력창이 바뀐다 */
+.zp-possessing [role='log'] [data-key] > :not(.zp) {
+  opacity: 0.4;
+  pointer-events: none;
+}
+/* 입력창과 그 왼쪽 단추들. 제타가 다시 쓸 수 있게 지우지 않고 가리기만 한다 */
+.zp-possessing :has(> .zp-composer) > :not(.zp-composer) {
+  display: none;
+}
+.zp-composer {
+  flex: 1;
+  min-width: 0;
+}
+.zp-composer .zp-row {
+  padding-bottom: 6px;
+}
+.zp-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 24px;
+  background: #212122;
+  box-shadow: 0 0 6px #151516;
+}
+.zp-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zp-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 146px;
+  padding: 6px 8px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: #fff;
+  font-size: calc(15.008px * var(--zeta-font-scale, 1));
+  line-height: calc(19.2px * var(--zeta-font-scale, 1));
+  letter-spacing: -0.3px;
+}
+.zp-input::placeholder {
+  color: var(--zp-white-50);
+}
+.zp-send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--zp-accent, #6728ff);
+  color: #fff;
+}
+.zp-send svg {
+  fill: currentColor;
+}
+.zp-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.zp-lids {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: radial-gradient(ellipse 620px var(--zp-open) at 50% 50%, transparent 84%, #000 100%);
+}
