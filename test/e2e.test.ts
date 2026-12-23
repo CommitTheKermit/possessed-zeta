@@ -114,7 +114,7 @@ test('속마음에서 빙의로, 이어 쓰고 돌아오면 제타 입력창이 
   await button('Guest로 돌아가기').click();
   await button('이브로 있었던 동안').waitFor();
   await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
-  const filled = '@이브: 늦은 만큼, 천천히 와.\n@내레이터: 우산을 건넨다';
+  const filled = '@이브: 늦은 만큼, 천천히 와.\n@내레이터: *우산을 건넨다*';
   assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), filled);
   assert.equal(await zeta.evaluate(() => window.fake.draft()), filled, 'React 쪽 초안도 같아야 보내기가 된다');
   assert.equal(await zeta.getByTestId('chat-send-button').isEnabled(), true);

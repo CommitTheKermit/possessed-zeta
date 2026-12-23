@@ -5,7 +5,7 @@ import { toPieces, toZetaInput } from '../src/speech.ts';
 
 test('말과 지문을 제타의 화자 표기로 바꾼다', () => {
   const input = toZetaInput([{ who: null, text: '비가 온다.' }, { who: '이브', text: ' 늦었어. ' }]);
-  assert.equal(input, '@내레이터: 비가 온다.\n@이브: 늦었어.');
+  assert.equal(input, '@내레이터: *비가 온다.*\n@이브: 늦었어.');
 });
 
 test('글 안의 @ 는 화자를 바꾸지 못하고, 빈 글은 빠진다', () => {

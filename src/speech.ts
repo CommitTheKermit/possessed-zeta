@@ -6,12 +6,13 @@ const NARRATOR = '내레이터';
 /**
  * 제타 입력창이 알아듣는 "@화자: 글" 로 바꾼다.
  * 제타는 @ 가 나올 때마다 화자가 바뀐다고 보므로, 글 안의 @ 는 지운다.
+ * 제타가 쓰는 지문은 *별표* 로 감싸 기울어져 있어서, 지문은 똑같이 감싼다.
  */
 export function toZetaInput(speeches: Speech[]): string {
   return speeches
     .map(({ who, text }) => ({ who: who ?? NARRATOR, text: text.replace(/[@＠]/g, '').trim() }))
     .filter(({ text }) => text !== '')
-    .map(({ who, text }) => `@${who}: ${text}`)
+    .map(({ who, text }) => (who === NARRATOR ? `@${who}: *${text.replaceAll('*', '')}*` : `@${who}: ${text}`))
     .join('\n');
 }
 
