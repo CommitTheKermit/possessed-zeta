@@ -1,13 +1,17 @@
 import { cp, rm } from 'node:fs/promises';
 import { context } from 'esbuild';
 
-await rm('dist', { recursive: true, force: true });
-await cp('static', 'dist', { recursive: true });
+// 시험은 다른 폴더와 다른 중계 서버로 만든다
+const { OUT = 'dist', RELAY_URL = 'http://127.0.0.1:8787' } = process.env;
+
+await rm(OUT, { recursive: true, force: true });
+await cp('static', OUT, { recursive: true });
 
 const build = await context({
   format: 'iife',
-  entryPoints: ['src/content.ts', 'src/style.css'],
-  outdir: 'dist',
+  entryPoints: ['src/content.ts', 'src/background.ts', 'src/style.css'],
+  outdir: OUT,
+  define: { RELAY_URL: JSON.stringify(RELAY_URL) },
   bundle: true,
   target: 'chrome120',
 });

@@ -1,0 +1,104 @@
+/** 중계 서버를 가짜 Claude 응답으로 시험한다. 돈이 드는 호출은 하지 않는다. */
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import Anthropic from '@anthropic-ai/sdk';
+import { claudeWriter } from '../server/claude.ts';
+import { costOf, openLedger, type Call } from '../server/ledger.ts';
+import { relay } from '../server/relay.ts';
+import type { Scene } from '../src/writer.ts';
+import { sampleWriter } from './sample-writer.ts';
+
+const scene: Scene = { who: '이브', me: 'Guest', talk: [{ who: null, text: '비가 온다.' }, { who: 'Guest', text: '비밀 이야기' }] };
+const usage = { input_tokens: 1000, cache_creation_input_tokens: 0, cache_read_input_tokens: 2000, output_tokens: 500 };
+
+/** 정해진 답을 돌려주는 Claude 와, 그가 받은 요청과 남긴 기록 */
+function setup(text: string, { stop = 'end_turn', status = 200, dailyUsd = 1, model = 'claude-opus-5-6' } = {}) {
+  const file = join(mkdtempSync(join(tmpdir(), 'ledger-')), 'logs/calls.jsonl');
+  const requests: any[] = [];
+  const client = new Anthropic({
+    apiKey: 'test',
+    fetch: async (_url, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      const body = { type: 'message', role: 'assistant', model, stop_reason: stop, usage, content: [{ type: 'text', text }] };
+      return Response.json(status === 200 ? body : { type: 'error', error: { type: 'overloaded_error', message: '' } }, { status });
+    },
+  });
+  const calls = (): Call[] => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  return { writer: claudeWriter(client, model, openLedger(file, dailyUsd)), requests, calls, file };
+}
+
+test('이어 쓴 글을 문단으로 나누고, 부른 기록을 대화 본문 없이 남긴다', async () => {
+  const { writer, requests, calls, file } = setup('가자.\n\n*그가 웃었다.*\n');
+  assert.deepEqual(await writer.act(scene, ['*앞선 글*'], '가자'), ['가자.', '*그가 웃었다.*']);
+  const sent = JSON.stringify(requests[0].messages);
+  for (const part of ['비밀 이야기', '앞선 글', '가자']) assert.ok(sent.includes(part), `${part} 를 보내야 한다`);
+  const [call] = calls();
+  assert.deepEqual([call!.job, call!.model, call!.input, call!.output, call!.result], ['act', 'claude-opus-5-6', 3000, 500, 'ok']);
+  assert.equal(call!.usd.toFixed(4), '0.0144');
+  assert.ok(!readFileSync(file, 'utf8').includes('비밀'));
+});
+
+test('돌아올 때의 답을 말과 지문으로 읽는다', async () => {
+  const { writer } = setup('@이브: 비켜.\n@내레이터: 이브가 문을 연다.');
+  assert.deepEqual(await writer.handBack(scene, [], ['비켜.']), [{ who: '이브', text: '비켜.' }, { who: null, text: '이브가 문을 연다.' }]);
+});
+
+for (const [how, options] of [['거절 신호로', { stop: 'refusal' }], ['글로', {}]] as const) {
+  test(`Claude 가 ${how} 거절하면 까닭을 알리고 기록한다`, async () => {
+    const { writer, calls } = setup('[거절]', options);
+    await assert.rejects(writer.peek(scene), { message: 'Claude가 이 장면은 쓰지 않기로 했어요.' });
+    assert.equal(calls()[0]!.result, 'refusal');
+  });
+}
+
+test('중간에 끊긴 답은 쓰지 않는다', async () => {
+  const { writer, calls } = setup('쓰다 만', { stop: 'max_tokens' });
+  await assert.rejects(writer.peek(scene));
+  assert.equal(calls()[0]!.result, 'unusable: max_tokens');
+});
+
+test('Claude 가 오류를 내도 기록하고, 다시 부르지 않는다', async () => {
+  const { writer, requests, calls } = setup('', { status: 529 });
+  await assert.rejects(writer.peek(scene));
+  assert.equal(requests.length, 1);
+  assert.equal(calls()[0]!.result, 'OverloadedError');
+});
+
+test('하루 한도를 넘으면 부르지 않고, 다음 날 다시 열린다', async () => {
+  const { writer, requests, file } = setup('*생각*', { dailyUsd: 0.01 });
+  await writer.peek(scene);
+  await assert.rejects(writer.peek(scene), /오늘 쓸 수 있는 만큼/);
+  assert.equal(requests.length, 1);
+  assert.equal(await openLedger(file, 0.01).isSpent(new Date(Date.now() + 86_400_000)), false);
+});
+
+test('Haiku 에는 거절을 이어받을 모델을 붙이지 않는다', async () => {
+  const opus = setup('*생각*');
+  const haiku = setup('*생각*', { model: 'claude-haiku-5-5' });
+  await opus.writer.peek(scene);
+  await haiku.writer.peek(scene);
+  assert.equal(opus.requests[0].fallbacks, 'default');
+  assert.equal('fallbacks' in haiku.requests[0], false);
+});
+
+test('모르는 모델은 비싼 쪽으로 어림한다', () => {
+  assert.ok(costOf('claude-unknown', usage) > costOf('claude-opus-5-6', usage));
+});
+
+test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async (t) => {
+  const server = relay(sampleWriter);
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  t.after(() => server.close());
+  const ask = (job: string, origin: string) =>
+    fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/${job}`, {
+      method: 'POST', headers: { origin }, body: JSON.stringify([scene]),
+    });
+  assert.equal((await ask('peek', 'https://example.com')).status, 403);
+  assert.equal((await ask('constructor', 'chrome-extension://abc')).status, 404);
+  const reply = await ask('peek', 'chrome-extension://abc');
+  assert.match(JSON.stringify(await reply.json()), /이브의 속마음/);
+});

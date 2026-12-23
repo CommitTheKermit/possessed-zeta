@@ -5,6 +5,8 @@
   "description": "제타 대화 도중 상대 캐릭터의 속마음을 보고, 그 캐릭터가 되어 이야기를 이어 씁니다.",
   "minimum_chrome_version": "120",
   "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
       "matches": ["https://frame.pingpong.ai/*"],

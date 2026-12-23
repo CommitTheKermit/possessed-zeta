@@ -97,7 +97,7 @@ export function characterComposer(
   const status = note('');
   const input = el('textarea', 'zp-input');
   input.rows = 1;
-  input.placeholder = `${who}의 말이나 *행동*`;
+  input.placeholder = `${who}의 말이나 행동`;
   input.setAttribute('aria-label', input.placeholder);
   const send = el('button', 'zp-send', icon('send'));
   send.type = 'button';

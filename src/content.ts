@@ -6,6 +6,7 @@
  * 제타는 화면을 수시로 지웠다가 다시 그린다. 그래서 "무엇을 붙일지"는 늘 session 과 passages 에 두고,
  * 화면이 바뀔 때마다 attach 가 빠진 것만 다시 붙인다.
  */
+import { relayWriter as writer } from './relay-writer.ts';
 import { act, inZeta, passageOf, peek, possess, type Passage, type Session } from './session.ts';
 import { toZetaInput } from './speech.ts';
 import { loadPassages, savePassage } from './store.ts';
@@ -22,10 +23,9 @@ import {
   thread,
   type CharacterComposer,
 } from './view.ts';
-import { sampleWriter, type Scene, type Writer } from './writer.ts';
+import { WriterError, type Scene } from './writer.ts';
 import * as zeta from './zeta.ts';
 
-const writer: Writer = sampleWriter;
 const SEND_TIP = '보내면 이 내용이 제타 대화에 남아요. 고쳐도 됩니다.';
 
 let session: Session = inZeta;
@@ -54,7 +54,7 @@ async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer:
     return true;
   } catch (error) {
     console.error('[빙의]', error);
-    message = '글을 받지 못했어요. 다시 눌러 주세요.';
+    message = error instanceof WriterError ? error.message : '글을 받지 못했어요. 다시 눌러 주세요.';
     return false;
   } finally {
     waiting = false;
@@ -86,10 +86,11 @@ function closePeek() {
 
 function becomeCharacter() {
   const now = scene;
-  if (!now) return;
+  if (!now || session.kind !== 'peeking') return;
+  const soFar = session.paragraphs;
   void ask(
     '눈을 감는 중',
-    () => writer.open(now),
+    () => writer.open(now, soFar),
     (opening) =>
       blink(() => {
         session = possess(session, opening);

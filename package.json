@@ -9,9 +9,10 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
+    "relay": "node --env-file-if-exists=.env server/main.ts",
     "check": "tsc",
-    "test": "node --test test/unit.test.ts",
-    "e2e": "npm run build && node --test test/e2e.test.ts"
+    "test": "node --test test/unit.test.ts test/server.test.ts",
+    "e2e": "node --test test/e2e.test.ts"
   },
   "devDependencies": {
     "@tanstack/react-virtual": "^3.15.4",
@@ -24,5 +25,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
   }
 }

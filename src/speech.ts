@@ -16,6 +16,14 @@ export function toZetaInput(speeches: Speech[]): string {
     .join('\n');
 }
 
+/** toZetaInput 의 반대. "@화자: 글" 모양이 아닌 줄은 버린다. */
+export function fromZetaInput(input: string): Speech[] {
+  return [...input.matchAll(/^@([^:\n]+): *(.+)$/gm)].map(([, who, text]) => ({
+    who: who === NARRATOR ? null : who!,
+    text: text!,
+  }));
+}
+
 export type Piece = { kind: 'action' | 'line'; text: string };
 
 /** *별표* 안은 행동과 생각, 밖은 입 밖에 낸 대사다. 제타와 같은 규칙이다. */

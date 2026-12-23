@@ -1,11 +1,18 @@
 /** 확장 프로그램을 진짜 크롬에 띄우고, 제타 주소에는 흉내 화면을 돌려준다. 제타 서버에는 아무것도 가지 않는다. */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright';
+import { relay } from '../server/relay.ts';
+import { sampleWriter } from './sample-writer.ts';
 
-const dist = new URL('../dist', import.meta.url).pathname;
+const server = relay(sampleWriter);
 const errors: string[] = [];
 let browser: BrowserContext;
 let page: Page;
@@ -18,6 +25,11 @@ declare global {
 }
 
 before(async () => {
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
+  const dist = mkdtempSync(join(tmpdir(), 'zeta-possess-'));
+  const RELAY_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  execFileSync('node', ['build.mjs'], { env: { ...process.env, OUT: dist, RELAY_URL } });
+
   const script = await build({
     entryPoints: [new URL('./fake-zeta/room.tsx', import.meta.url).pathname],
     bundle: true, write: false, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },
@@ -34,11 +46,15 @@ before(async () => {
   });
   await browser.route('**/*', (route) => {
     const { hostname } = new URL(route.request().url());
+    if (hostname === '127.0.0.1') return route.continue();
     const body = { 'zeta-ai.io': top, 'frame.pingpong.ai': frame }[hostname];
     return body ? route.fulfill({ contentType: 'text/html', body }) : route.abort();
   });
 });
-after(() => browser?.close());
+after(async () => {
+  await browser?.close();
+  server.close();
+});
 
 beforeEach(async () => {
   await page?.close();
@@ -52,7 +68,7 @@ beforeEach(async () => {
 });
 
 const button = (name: string) => zeta.getByRole('button', { name, exact: true });
-const characterInput = () => zeta.getByLabel('이브의 말이나 *행동*');
+const characterInput = () => zeta.getByLabel('이브의 말이나 행동');
 const shot = (name: string) => page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
 
 async function becomeEve() {
@@ -161,6 +177,15 @@ test('쓰던 글은 앞에 남아 캐릭터의 말로 바뀌지 않는다', asyn
   await button('Guest로 돌아가기').click();
   await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor(); // 채운 뒤에 나온다
   assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '쓰던 글\n@이브: 가자.');
+});
+
+test('Claude 가 거절하면 까닭을 보여 주고 쓴 말을 지우지 않는다', async () => {
+  await becomeEve();
+  await characterInput().fill('거절해 줘');
+  await characterInput().press('Enter');
+  await zeta.getByText('Claude가 이 장면은 쓰지 않기로 했어요.').waitFor();
+  assert.equal(await characterInput().inputValue(), '거절해 줘');
+  await writeAsEve('그럼 다른 이야기.');
 });
 
 test('다시 뽑은 답으로 넘기면 보이는 답의 캐릭터를 따른다', async () => {
