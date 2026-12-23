@@ -82,10 +82,17 @@ async function assertInView(text: string) {
   assert.fail(`"${text}" 의 아래 끝 ${lowest} 이 목록의 아래 끝 ${bottom} 보다 아래에 있다`);
 }
 
+/** 스냅샷 단추의 오른쪽 끝과 속마음 단추의 왼쪽 끝 사이 */
+async function gapAfterSnapshot(): Promise<number> {
+  const snapshot = (await zeta.locator('.snapshot').boundingBox())!;
+  const chip = (await button('이브의 속마음').boundingBox())!;
+  return Math.round(chip.x - snapshot.x - snapshot.width);
+}
+
 test('속마음에서 빙의로, 이어 쓰고 돌아오면 제타 입력창이 채워진다', async () => {
   await shot('1-door');
   assert.equal(await zeta.locator('.zp-door').count(), 1);
-  assert.equal(await zeta.locator('.zp-door').evaluate((door) => door.previousElementSibling?.textContent), '스냅샷');
+  assert.equal(await gapAfterSnapshot(), 6, '스냅샷 단추 바로 옆에 붙는다');
 
   await button('이브의 속마음').click();
   await button('이브로 계속하기').waitFor();
@@ -152,7 +159,7 @@ test('쓰던 글은 앞에 남아 캐릭터의 말로 바뀌지 않는다', asyn
   await becomeEve();
   await writeAsEve('가자.');
   await button('Guest로 돌아가기').click();
-  await button('이브의 속마음').waitFor();
+  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor(); // 채운 뒤에 나온다
   assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '쓰던 글\n@이브: 가자.');
 });
 
@@ -217,11 +224,11 @@ test('좁은 화면에서도 옆으로 넘치지 않는다', async () => {
   await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor();
   await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
   await shot('7-narrow-returned');
-  const snapshot = await button('스냅샷').locator('span').evaluate((label) => label.getClientRects().length);
-  assert.equal(snapshot, 1, '제타의 단추 글자가 두 줄로 꺾이면 안 된다');
+  assert.equal(await gapAfterSnapshot(), 6, '좁아도 스냅샷 단추와 겹치지 않는다');
   const overflow = await zeta.evaluate(() => {
     const ours = [...document.querySelectorAll('.zp, .zp *')].map((node) => node.getBoundingClientRect().right);
-    return Math.max(...ours) - innerWidth;
+    const tools = [...document.querySelectorAll('.tool')].map((node) => node.getBoundingClientRect().right);
+    return Math.max(...ours, ...tools) - innerWidth;
   });
   assert.ok(overflow <= 0, `${overflow}px 넘친다`);
 });

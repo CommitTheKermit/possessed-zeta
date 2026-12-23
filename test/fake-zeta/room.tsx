@@ -69,6 +69,18 @@ function Row({ content: { side, who, text } }: { content: Content }) {
   );
 }
 
+/** 제타의 스냅샷 칸은 남는 폭을 다 차지하고, 모자라면 스스로 글자를 두 줄로 쌓는다. */
+function stackWhenNarrow(box: HTMLDivElement | null) {
+  if (!box) return;
+  const observer = new ResizeObserver(() => {
+    box.removeAttribute('data-stacked');
+    box.toggleAttribute('data-stacked', box.scrollWidth > box.clientWidth);
+  });
+  observer.observe(box);
+  observer.observe(box.firstElementChild!);
+  return () => observer.disconnect();
+}
+
 function LastMessage({ message, onSwipe }: { message: Message; onSwipe: () => void }) {
   return (
     <div className="relative flex flex-col">
@@ -80,9 +92,14 @@ function LastMessage({ message, onSwipe }: { message: Message; onSwipe: () => vo
         </div>
       </div>
       <div className="flex flex-row items-center gap-1.5 px-2 py-1">
-        <button className="snapshot"><span className="caption1">스냅샷</span></button>
+        <div ref={stackWhenNarrow} className="group flex min-w-0 flex-1">
+          <button className="snapshot"><span><span className="caption1">스냅샷</span><small>15피스</small></span></button>
+        </div>
         <div className="ml-auto flex flex-row items-center gap-1.5">
-          <button aria-label="Next answer" onClick={onSwipe}>다음 답</button>
+          {['Report message', 'Edit message', 'Regenerate with a request'].map((label) => (
+            <button key={label} aria-label={label} className="tool" />
+          ))}
+          <button aria-label="Next answer" className="tool" onClick={onSwipe}>↻</button>
         </div>
       </div>
     </div>
