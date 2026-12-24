@@ -1,3 +1,4 @@
+import type { Prompts } from './prompts.ts';
 import type { Speech } from './speech.ts';
 
 /** 글쓴이가 알아야 하는 장면. me 는 내가 제타에서 쓰는 이름이다. */
@@ -22,6 +23,9 @@ export type Job = keyof Writer;
 
 /** 화면에 그대로 보여 줄 수 있는 까닭. 이야기에서 깨지 않게 AI, 서버, 돈 이야기는 쓰지 않는다. */
 export class WriterError extends Error {}
+
+/** 확장 프로그램이 중계 서버에 보내는 부탁. args 는 Writer 의 인자 그대로다. */
+export type Ask = { args: unknown[]; prompts: Prompts };
 
 /** 확장 프로그램과 중계 서버가 주고받는 답. error 가 null 이면 까닭을 모르는 오류다. */
 export type Reply = { answer: unknown } | { error: string | null };

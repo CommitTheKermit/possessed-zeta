@@ -1,74 +1,41 @@
-/** Claude 에게 하는 부탁. 글의 맛을 바꾸려면 여기만 고친다. */
+/** 고칠 수 있는 부탁(src/prompts.ts)에 이름과 지금까지의 글을 채워, Claude 에게 보낼 글로 만든다. */
+import type { Prompts } from '../src/prompts.ts';
 import type { Scene } from '../src/writer.ts';
 
 /** 쓸 수 없는 장면일 때 Claude 가 글 대신 쓰는 말. 사과문이 속마음으로 나오지 않게 한다. */
 export const DECLINED = '[거절]';
 
-export const rules = ({ who, me }: Scene) => `너는 한국어 소설가다.
-독자는 캐릭터와 채팅하며 이야기를 만드는 서비스에서 "${me}" 역을 맡고 있다. 지금은 잠깐 상대 캐릭터 "${who}"의 눈으로 같은 장면을 본다. 너는 ${who}의 1인칭 글을 쓴다.
+const fill = (prompt: string, { who, me }: Scene) =>
+  prompt.replace(/\{(캐릭터|나)\}/g, (_, name) => (name === '나' ? me : who));
 
-- 대화에 나온 ${who}의 말투, 성격, 관계, 사실을 따른다. 대화에 없는 과거, 설정, 물건, 상처, 흔적은 지어내지 않는다.
-- 앞에 나온 자세와 손의 위치, 물건이 놓인 곳을 그대로 이어 간다.
-- 행동과 생각은 *별표* 로 감싼 문단에 쓴다. 입 밖에 낸 대사는 별표도 따옴표도 없는 문단에 따로 쓴다. 문단 사이는 한 줄 비운다.
-- ${me}는 ${who}가 속으로 부를 법한 말로 부른다. 이름을 모르는 사이면 눈에 보이는 모습으로 부른다.
-- 감정의 이름을 대지 말고, 몸의 감각과 눈앞의 물건으로 보여 준다. 문장은 짧게 쓴다.
-- 글만 쓴다. 제목, 설명, 인사는 쓰지 않는다.
-- 쓸 수 없는 장면이면 다른 말 없이 ${DECLINED} 만 쓴다.`;
+const sofarText = (soFar: string[]) => `<지금까지의 1인칭 글>\n${soFar.join('\n\n')}\n</지금까지의 1인칭 글>`;
 
 export const sceneText = ({ talk }: Scene) =>
   `<대화>\n${talk.map(({ who, text }) => `${who ?? '내레이터'}: ${text}`).join('\n\n')}\n</대화>`;
 
-const sofarText = (soFar: string[]) => `<지금까지의 1인칭 글>\n${soFar.join('\n\n')}\n</지금까지의 1인칭 글>`;
+/** 거절하는 법은 claude.ts 와의 약속이라 고칠 수 없게 여기서 붙인다. */
+export const rules = (prompts: Prompts, scene: Scene) =>
+  `${fill(prompts.rules, scene)}\n- 쓸 수 없는 장면이면 다른 말 없이 ${DECLINED} 만 쓴다.`;
 
-export const peekTask = ({ who }: Scene) =>
-  `대화의 마지막 순간에 ${who}가 속으로만 한 생각을 쓴다.
-겉으로 한 말이나 행동과 어긋나는 마음을 하나 담는다. 새로운 사실이나 다음에 벌어질 일은 쓰지 않는다.
-*별표* 로 감싼 한 문단, 두세 문장.`;
+export const peekTask = (prompts: Prompts, scene: Scene) => fill(prompts.peek, scene);
 
-export const openTask = ({ who, me }: Scene, soFar: string[]) =>
+export const openTask = (prompts: Prompts, scene: Scene, soFar: string[]) =>
+  `${sofarText(soFar)}\n\n${fill(prompts.open, scene)}`;
+
+export const actTask = (prompts: Prompts, scene: Scene, soFar: string[], wish: string) =>
   `${sofarText(soFar)}
 
-독자가 방금 ${who}가 되어 눈을 떴다. 위의 생각에 이어, 지금 ${who}의 눈에 보이는 ${me}와 몸에 느껴지는 것을 쓴다.
-아직 아무 일도 벌어지지 않는다. *별표* 로 감싼 한 문단, 두세 문장.`;
-
-export const actTask = ({ who, me }: Scene, soFar: string[], wish: string) =>
-  `${sofarText(soFar)}
-
-<독자가 정한 ${who}의 말이나 행동>
+<독자가 정한 ${scene.who}의 말이나 행동>
 ${wish}
-</독자가 정한 ${who}의 말이나 행동>
+</독자가 정한 ${scene.who}의 말이나 행동>
 
-위 글에 이어서 쓴다.
-1. 먼저 독자가 정한 것을 ${who}의 1인칭 글로 옮긴다. 말인지 행동인지는 뜻을 보고 가린다. 대사는 한 글자도 바꾸거나 빼지 않고, 행동은 쓴 대로 끝까지 해낸다. 대사가 여러 문장이면 모두 쓴다. 독자가 행동만 썼으면 ${who}는 아무 말도 하지 않는다.
-2. 이어서 ${me}와 주변이 보인 반응을 ${who}가 보고 들은 대로 쓴다.
-독자가 다음에 할 일을 정할 수 있는 순간에서 멈춘다. ${who}가 할 다음 행동을 대신 정하지 않는다. 모두 두 문단에서 네 문단, 문단마다 한 문장에서 세 문장.
+${fill(prompts.act, scene)}`;
 
-<보기: "잔을 밀어 준다. 아까 건 농담이야. 마셔">
-*잔을 탁자 건너편까지 민다. 유리가 나무를 긁는다.*
-
-아까 건 농담이야. 마셔
-
-*맞은편 손이 잔 앞에서 멈춘다.*
-</보기>
-<보기: "열쇠를 꺼내서 건네준다">
-*열쇠를 꺼내 말없이 그 손바닥에 올려놓는다. 쇠가 살에 닿는 소리도 나지 않는다.*
-
-*손가락이 열쇠를 감싸 쥔다. 눈은 아직 내 얼굴에 있다.*
-</보기>`;
-
-export const handBackTask = ({ who, me }: Scene, soFar: string[], wishes: string[]) =>
+export const handBackTask = (prompts: Prompts, scene: Scene, soFar: string[], wishes: string[]) =>
   `${sofarText(soFar)}
 
 <독자가 정한 것>
 ${wishes.map((wish, i) => `${i + 1}. ${wish}`).join('\n')}
 </독자가 정한 것>
 
-독자가 다시 ${me}로 돌아간다. 위 글에서 겉으로 드러난 일만 채팅에 옮길 수 있게 줄인다.
-한 줄에 하나씩, 아래 두 모양으로만 쓴다. 이번에는 *별표* 를 쓰지 않는다.
-@${who}: 입 밖에 낸 대사
-@내레이터: 지문
-
-- 독자가 정한 것을 번호 순서대로 하나도 빼지 않고 넣는다. 대사는 한 글자도 바꾸거나 빼지 않는다.
-- 번호 하나에 한 줄에서 세 줄까지만 쓴다.
-- 지문은 ${who}와 ${me}를 이름으로 부르는 3인칭 현재형 한두 문장이다. ${me}가 한 말과 행동도 지문에 넣는다.
-- 속마음은 쓰지 않는다.`;
+${fill(prompts.handBack, scene)}`;

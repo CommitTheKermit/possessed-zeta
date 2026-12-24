@@ -10,9 +10,15 @@ import { after, before, beforeEach, test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright';
 import { relay } from '../server/relay.ts';
+import { DEFAULTS, type Prompts } from '../src/prompts.ts';
 import { sampleWriter } from './sample-writer.ts';
 
-const server = relay(sampleWriter);
+/** 중계 서버가 마지막으로 받은 프롬프트 */
+let received: Prompts;
+const server = relay((prompts) => {
+  received = prompts;
+  return sampleWriter;
+});
 const errors: string[] = [];
 let browser: BrowserContext;
 let page: Page;
@@ -44,7 +50,8 @@ before(async () => {
     viewport: { width: 900, height: 760 },
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
-  await browser.route('**/*', (route) => {
+  browser.setDefaultTimeout(10_000);
+  await browser.route(/^https?:/, (route) => {
     const { hostname } = new URL(route.request().url());
     if (hostname === '127.0.0.1') return route.continue();
     const body = { 'zeta-ai.io': top, 'frame.pingpong.ai': frame }[hostname];
@@ -269,4 +276,43 @@ test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나
   await new Promise<void>((ready) => server.listen(port, '127.0.0.1', ready));
   await button('이브의 속마음').click();
   await button('이브로 계속하기').waitFor();
+});
+
+test('옵션 화면에서 프롬프트를 고치면 다음 글부터 쓰이고, 기본으로 되돌릴 수 있다', async () => {
+  const worker = browser.serviceWorkers()[0]!;
+  const options = await browser.newPage();
+  await options.goto(await worker.evaluate(() => chrome.runtime.getURL(chrome.runtime.getManifest().options_page!)));
+  const filled = options.locator('footer button:disabled'); // 저장된 글을 다 채우면 꺼진다
+  const field = options.getByLabel('속마음');
+  const save = options.getByRole('button', { name: '저장' });
+  const reset = options.getByRole('button', { name: '기본으로 되돌리기' });
+  await filled.waitFor();
+  for (const [name, text] of Object.entries(DEFAULTS)) {
+    assert.equal(await options.locator(`[name="${name}"]`).inputValue(), text, '지금 쓰는 글이 그대로 보인다');
+  }
+  assert.equal(await reset.count(), 0);
+  await options.screenshot({ path: new URL('./shots/8-prompts.png', import.meta.url).pathname });
+
+  await field.fill('{캐릭터}의 속마음을 한 문장으로.');
+  await options.getByText('아직 저장하지 않았습니다.').waitFor();
+  await options.screenshot({ path: new URL('./shots/9-prompts-edited.png', import.meta.url).pathname });
+  await save.click();
+  await options.getByText('저장했습니다.').waitFor();
+  await options.reload();
+  await filled.waitFor();
+  assert.equal(await field.inputValue(), '{캐릭터}의 속마음을 한 문장으로.');
+
+  await button('이브의 속마음').click();
+  await button('이브로 계속하기').waitFor();
+  assert.deepEqual(received, { ...DEFAULTS, peek: '{캐릭터}의 속마음을 한 문장으로.' });
+
+  await reset.click();
+  await save.click();
+  await options.getByText('저장했습니다.').waitFor();
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get('prompts')), { prompts: {} }, '고친 것만 남긴다');
+
+  await options.setViewportSize({ width: 375, height: 700 });
+  await options.screenshot({ path: new URL('./shots/10-prompts-narrow.png', import.meta.url).pathname });
+  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '좁아도 넘치지 않는다');
+  await options.close();
 });

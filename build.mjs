@@ -9,11 +9,11 @@ await cp('static', OUT, { recursive: true });
 
 const build = await context({
   format: 'iife',
-  entryPoints: ['src/content.ts', 'src/background.ts', 'src/style.css'],
+  entryPoints: ['src/content.ts', 'src/background.ts', 'src/style.css', 'src/prompts-page.ts', 'src/prompts-page.css'],
   outdir: OUT,
   define: { RELAY_URL: JSON.stringify(RELAY_URL) },
   bundle: true,
-  target: 'chrome120',
+  target: 'chrome123',
 });
 if (process.argv.includes('--watch')) {
   await build.watch();

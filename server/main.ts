@@ -11,7 +11,8 @@ if (!ANTHROPIC_API_KEY) {
 }
 
 const file = new URL('../logs/calls.jsonl', import.meta.url).pathname;
-const writer = claudeWriter(new Anthropic(), MODEL, openLedger(file, Number(DAILY_USD)));
-relay(writer).listen(Number(PORT), '127.0.0.1', () => {
+const client = new Anthropic();
+const ledger = openLedger(file, Number(DAILY_USD));
+relay((prompts) => claudeWriter(client, MODEL, ledger, prompts)).listen(Number(PORT), '127.0.0.1', () => {
   console.log(`켜졌습니다: http://127.0.0.1:${PORT} (${MODEL}, 하루 $${DAILY_USD}까지)\n기록: ${file}`);
 });

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>빙의 프롬프트</title>
+  <link rel="icon" href="icons/32.png" />
+  <link rel="stylesheet" href="prompts-page.css" />
+
+  <form autocomplete="off">
+    <header>
+      <img src="icons/icon.svg" alt="" />
+      <h1>빙의 프롬프트</h1>
+      <p>캐릭터의 글을 써 달라고 Claude에게 하는 부탁입니다. 저장하면 다음에 쓰는 글부터 이대로 씁니다.</p>
+      <p><code>{캐릭터}</code>와 <code>{나}</code> 자리에는 대화방의 이름이 들어갑니다. 비워 두고 저장하면 기본 글로 돌아갑니다.</p>
+    </header>
+
+    <section>
+      <label for="rules">늘 함께</label>
+      <p>아래 네 부탁마다 앞에 붙습니다. 화면에 보이는 대화도 늘 함께 갑니다.</p>
+      <textarea id="rules" name="rules" spellcheck="false"></textarea>
+    </section>
+    <section>
+      <label for="peek">속마음</label>
+      <p>속마음 단추를 눌렀을 때.</p>
+      <textarea id="peek" name="peek" spellcheck="false"></textarea>
+    </section>
+    <section>
+      <label for="open">눈을 뜬 순간</label>
+      <p>그 캐릭터로 계속하기를 눌렀을 때. 속마음이 함께 갑니다.</p>
+      <textarea id="open" name="open" spellcheck="false"></textarea>
+    </section>
+    <section>
+      <label for="act">이어 쓰기</label>
+      <p>캐릭터의 말이나 행동을 썼을 때. 지금까지의 글과 내가 쓴 말이 함께 갑니다.</p>
+      <textarea id="act" name="act" spellcheck="false"></textarea>
+    </section>
+    <section>
+      <label for="handBack">돌아가기</label>
+      <p>나로 돌아가기를 눌렀을 때. 제타 입력창에 채울 글을 받습니다. <code>@</code>로 시작하는 두 줄이 없으면 입력창을 채우지 못합니다.</p>
+      <textarea id="handBack" name="handBack" spellcheck="false"></textarea>
+    </section>
+
+    <footer>
+      <output></output>
+      <button type="submit">저장</button>
+    </footer>
+  </form>
+  <script src="prompts-page.js"></script>
+</html>

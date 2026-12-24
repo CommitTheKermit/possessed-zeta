@@ -1,5 +1,6 @@
 /** Claude 가 쓰는 글쓴이. 부르기 전에 하루 한도를 보고, 부른 뒤에는 늘 기록한다. */
 import type Anthropic from '@anthropic-ai/sdk';
+import type { Prompts } from '../src/prompts.ts';
 import { fromZetaInput } from '../src/speech.ts';
 import { WriterError, type Job, type Scene, type Writer } from '../src/writer.ts';
 import { costOf, inputOf, type Ledger } from './ledger.ts';
@@ -8,7 +9,7 @@ import { actTask, DECLINED, handBackTask, openTask, peekTask, rules, sceneText }
 /** 크롬은 30초 넘게 답이 없는 확장 프로그램의 요청을 끊는다. */
 const TIMEOUT = 28_000;
 
-export function claudeWriter(client: Anthropic, model: string, ledger: Ledger): Writer {
+export function claudeWriter(client: Anthropic, model: string, ledger: Ledger, prompts: Prompts): Writer {
   async function ask(job: Job, scene: Scene, task: string): Promise<string> {
     if (await ledger.isSpent()) throw new WriterError('오늘은 여기까지 볼 수 있어요. 내일 다시 이어져요.');
 
@@ -25,7 +26,7 @@ export function claudeWriter(client: Anthropic, model: string, ledger: Ledger): 
         result,
       });
 
-    const message = await send(client, model, scene, task).catch(async (error: Error) => {
+    const message = await send(client, model, rules(prompts, scene), scene, task).catch(async (error: Error) => {
       await record(error.constructor.name);
       throw error;
     });
@@ -41,24 +42,24 @@ export function claudeWriter(client: Anthropic, model: string, ledger: Ledger): 
   }
 
   return {
-    peek: (scene) => ask('peek', scene, peekTask(scene)),
-    open: async (scene, soFar) => paragraphs(await ask('open', scene, openTask(scene, soFar))),
-    act: async (scene, soFar, wish) => paragraphs(await ask('act', scene, actTask(scene, soFar, wish))),
+    peek: (scene) => ask('peek', scene, peekTask(prompts, scene)),
+    open: async (scene, soFar) => paragraphs(await ask('open', scene, openTask(prompts, scene, soFar))),
+    act: async (scene, soFar, wish) => paragraphs(await ask('act', scene, actTask(prompts, scene, soFar, wish))),
     async handBack(scene, soFar, wishes) {
-      const speeches = fromZetaInput(await ask('handBack', scene, handBackTask(scene, soFar, wishes)));
+      const speeches = fromZetaInput(await ask('handBack', scene, handBackTask(prompts, scene, soFar, wishes)));
       if (speeches.length === 0) throw new Error('돌려줄 말과 지문을 찾지 못했다');
       return speeches;
     },
   };
 }
 
-function send(client: Anthropic, model: string, scene: Scene, task: string) {
+function send(client: Anthropic, model: string, system: string, scene: Scene, task: string) {
   return client.beta.messages.create(
     {
       model,
       max_tokens: 4000,
       output_config: { effort: 'low' }, // 기다리는 시간을 줄인다
-      system: rules(scene),
+      system,
       messages: [
         {
           role: 'user',

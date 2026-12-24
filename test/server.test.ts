@@ -9,14 +9,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { claudeWriter } from '../server/claude.ts';
 import { costOf, openLedger, type Call } from '../server/ledger.ts';
 import { relay } from '../server/relay.ts';
-import type { Scene } from '../src/writer.ts';
+import { DEFAULTS } from '../src/prompts.ts';
+import type { Ask, Scene } from '../src/writer.ts';
 import { sampleWriter } from './sample-writer.ts';
 
 const scene: Scene = { who: '이브', me: 'Guest', talk: [{ who: null, text: '비가 온다.' }, { who: 'Guest', text: '비밀 이야기' }] };
 const usage = { input_tokens: 1000, cache_creation_input_tokens: 0, cache_read_input_tokens: 2000, output_tokens: 500 };
 
 /** 정해진 답을 돌려주는 Claude 와, 그가 받은 요청과 남긴 기록 */
-function setup(text: string, { stop = 'end_turn', status = 200, dailyUsd = 1, model = 'claude-opus-5-6' } = {}) {
+function setup(text: string, { stop = 'end_turn', status = 200, dailyUsd = 1, model = 'claude-opus-5-6', prompts = DEFAULTS } = {}) {
   const file = join(mkdtempSync(join(tmpdir(), 'ledger-')), 'logs/calls.jsonl');
   const requests: any[] = [];
   const client = new Anthropic({
@@ -28,7 +29,7 @@ function setup(text: string, { stop = 'end_turn', status = 200, dailyUsd = 1, mo
     },
   });
   const calls = (): Call[] => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  return { writer: claudeWriter(client, model, openLedger(file, dailyUsd)), requests, calls, file };
+  return { writer: claudeWriter(client, model, openLedger(file, dailyUsd), prompts), requests, calls, file };
 }
 
 test('이어 쓴 글을 문단으로 나누고, 부른 기록을 대화 본문 없이 남긴다', async () => {
@@ -40,6 +41,13 @@ test('이어 쓴 글을 문단으로 나누고, 부른 기록을 대화 본문 �
   assert.deepEqual([call!.job, call!.model, call!.input, call!.output, call!.result], ['act', 'claude-opus-5-6', 3000, 500, 'ok']);
   assert.equal(call!.usd.toFixed(4), '0.0144');
   assert.ok(!readFileSync(file, 'utf8').includes('비밀'));
+});
+
+test('고친 프롬프트에 이름을 채워 보내고, 거절하는 법은 늘 붙인다', async () => {
+  const { writer, requests } = setup('*생각*', { prompts: { ...DEFAULTS, rules: '짧게.', peek: '{캐릭터}가 {나}를 본다.' } });
+  await writer.peek(scene);
+  assert.match(requests[0].system, /^짧게\.\n.*\[거절\]/);
+  assert.equal(requests[0].messages[0].content.at(-1).text, '이브가 Guest를 본다.');
 });
 
 test('돌아올 때의 답을 말과 지문으로 읽는다', async () => {
@@ -90,12 +98,13 @@ test('모르는 모델은 비싼 쪽으로 어림한다', () => {
 });
 
 test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async (t) => {
-  const server = relay(sampleWriter);
+  const server = relay(() => sampleWriter);
+  const body: Ask = { args: [scene], prompts: DEFAULTS };
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
   t.after(() => server.close());
   const ask = (job: string, origin: string) =>
     fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/${job}`, {
-      method: 'POST', headers: { origin }, body: JSON.stringify([scene]),
+      method: 'POST', headers: { origin }, body: JSON.stringify(body),
     });
   assert.equal((await ask('peek', 'https://example.com')).status, 403);
   assert.equal((await ask('constructor', 'chrome-extension://abc')).status, 404);
