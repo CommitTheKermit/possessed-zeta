@@ -60,7 +60,7 @@ npm run relay
 
 기록은 `calls` 표에 같은 모양으로 쌓이고, 하루 한도는 한국 시간으로 셉니다. 처음 한 번은 이렇게 올립니다.
 
-1. 수파베이스에서 프로젝트를 만들고, [Edge Function Secrets](https://supabase.com/dashboard/project/_/functions/secrets)에 `ANTHROPIC_API_KEY`를 적습니다. `MODEL`과 `DAILY_USD`도 여기에 적을 수 있습니다.
+1. 수파베이스에서 프로젝트를 만들고(지역은 나중에 못 바꾸니 서울 `ap-northeast-2`로), [Edge Function Secrets](https://supabase.com/dashboard/project/_/functions/secrets)에 `ANTHROPIC_API_KEY`를 적습니다. `MODEL`과 `DAILY_USD`도 여기에 적을 수 있습니다.
 2. 표와 함수를 올립니다.
 
    ```bash
