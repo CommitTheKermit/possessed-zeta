@@ -17,7 +17,7 @@ export function relay(writer: Writer) {
     if (!request.headers.origin?.startsWith('chrome-extension://')) return send(403, { error: null });
     if (request.method !== 'POST' || !JOBS.includes(job)) return send(404, { error: null });
     if (Number(request.headers['content-length'] ?? Infinity) > MAX_BYTES) {
-      return send(413, { error: '대화가 너무 길어 읽지 못했어요.' });
+      return send(413, { error: '이야기가 너무 길어 들여다볼 수 없어요.' });
     }
     try {
       send(200, { answer: await run(writer, job as Job, await argsOf(request)) });

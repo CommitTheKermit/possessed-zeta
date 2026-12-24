@@ -136,18 +136,18 @@ test('속마음에서 빙의로, 이어 쓰고 돌아오면 제타 입력창이 
   assert.equal(await zeta.getByTestId('chat-send-button').isEnabled(), true);
   assert.deepEqual(await zeta.evaluate(() => window.fake.sent), [], '확장 프로그램은 보내지 않는다');
 
-  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor();
+  await zeta.getByText('보내야 이야기에 남아요').waitFor();
 
   await button('이브로 있었던 동안').click();
-  await zeta.getByText('이 글은 이 브라우저에만 남아요').waitFor();
-  await assertInView('이 글은 이 브라우저에만 남아요');
+  await zeta.locator('.zp-passage', { hasText: 'Guest의 반응' }).waitFor();
+  await assertInView('Guest의 반응');
   await shot('5-returned');
 
   await zeta.getByTestId('chat-send-button').click(); // 사람이 누른다
   assert.deepEqual(await zeta.evaluate(() => window.fake.sent), [filled]);
   await zeta.evaluate(() => window.fake.add('고마워.'));
   await button('이브의 속마음').waitFor();
-  assert.equal(await zeta.getByText('보내면 이 내용이').count(), 0);
+  assert.equal(await zeta.getByText('보내야 이야기에').count(), 0);
   assert.deepEqual(errors, []);
 });
 
@@ -175,7 +175,7 @@ test('쓰던 글은 앞에 남아 캐릭터의 말로 바뀌지 않는다', asyn
   await becomeEve();
   await writeAsEve('가자.');
   await button('Guest로 돌아가기').click();
-  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor(); // 채운 뒤에 나온다
+  await zeta.getByText('보내야 이야기에 남아요').waitFor(); // 채운 뒤에 나온다
   assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '쓰던 글\n@이브: 가자.');
 });
 
@@ -183,7 +183,7 @@ test('Claude 가 거절하면 까닭을 보여 주고 쓴 말을 지우지 않�
   await becomeEve();
   await characterInput().fill('거절해 줘');
   await characterInput().press('Enter');
-  await zeta.getByText('Claude가 이 장면은 쓰지 않기로 했어요.').waitFor();
+  await zeta.getByText('여기서는 더 보이지 않아요. 다르게 이어 보세요.').waitFor();
   assert.equal(await characterInput().inputValue(), '거절해 줘');
   await writeAsEve('그럼 다른 이야기.');
 });
@@ -246,7 +246,7 @@ test('좁은 화면에서도 옆으로 넘치지 않는다', async () => {
   await assertInView('Guest의 반응');
   await shot('6-narrow');
   await button('Guest로 돌아가기').click();
-  await zeta.getByText('보내면 이 내용이 제타 대화에 남아요').waitFor();
+  await zeta.getByText('보내야 이야기에 남아요').waitFor();
   await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
   await shot('7-narrow-returned');
   assert.equal(await gapAfterSnapshot(), 6, '좁아도 스냅샷 단추와 겹치지 않는다');
@@ -256,4 +256,17 @@ test('좁은 화면에서도 옆으로 넘치지 않는다', async () => {
     return Math.max(...ours, ...tools) - innerWidth;
   });
   assert.ok(overflow <= 0, `${overflow}px 넘친다`);
+});
+
+test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나온다', async () => {
+  const { port } = server.address() as AddressInfo;
+  server.closeAllConnections();
+  await new Promise((closed) => server.close(closed));
+  await button('이브의 속마음').click();
+  await zeta.getByText('눈앞이 흐려졌어요. 다시 해 보세요.').waitFor();
+  await shot('6-relay-off');
+
+  await new Promise<void>((ready) => server.listen(port, '127.0.0.1', ready));
+  await button('이브의 속마음').click();
+  await button('이브로 계속하기').waitFor();
 });

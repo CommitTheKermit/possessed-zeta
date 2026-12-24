@@ -114,15 +114,10 @@
   border-radius: 50%;
   object-fit: cover;
 }
-.zp-note,
-.zp-local {
+.zp-note {
   font-size: 12px;
   line-height: 16px;
   color: var(--zp-white-50);
-}
-.zp-local {
-  padding-bottom: 12px;
-  text-align: center;
 }
 .zp-fold {
   display: flex;

@@ -63,7 +63,7 @@ export const note = (text: string) => el('span', 'zp-note', text);
 
 /** 끝난 빙의. 한 줄로 접혀 있다가 누르면 펼쳐진다. */
 export function folded({ who, paragraphs }: Passage): HTMLElement {
-  const body = el('div', '', eyeText(paragraphs), el('div', 'zp-local', '이 글은 이 브라우저에만 남아요'));
+  const body = el('div', '', eyeText(paragraphs));
   body.hidden = true;
   const toggle = el('button', 'zp-fold', nameWith(who, '으로', '로') + ' 있었던 동안', icon('down'));
   toggle.type = 'button';

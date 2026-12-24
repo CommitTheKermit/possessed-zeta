@@ -50,7 +50,7 @@ test('돌아올 때의 답을 말과 지문으로 읽는다', async () => {
 for (const [how, options] of [['거절 신호로', { stop: 'refusal' }], ['글로', {}]] as const) {
   test(`Claude 가 ${how} 거절하면 까닭을 알리고 기록한다`, async () => {
     const { writer, calls } = setup('[거절]', options);
-    await assert.rejects(writer.peek(scene), { message: 'Claude가 이 장면은 쓰지 않기로 했어요.' });
+    await assert.rejects(writer.peek(scene), { message: '여기서는 더 보이지 않아요. 다르게 이어 보세요.' });
     assert.equal(calls()[0]!.result, 'refusal');
   });
 }
@@ -71,7 +71,7 @@ test('Claude 가 오류를 내도 기록하고, 다시 부르지 않는다', asy
 test('하루 한도를 넘으면 부르지 않고, 다음 날 다시 열린다', async () => {
   const { writer, requests, file } = setup('*생각*', { dailyUsd: 0.01 });
   await writer.peek(scene);
-  await assert.rejects(writer.peek(scene), /오늘 쓸 수 있는 만큼/);
+  await assert.rejects(writer.peek(scene), /오늘은 여기까지/);
   assert.equal(requests.length, 1);
   assert.equal(await openLedger(file, 0.01).isSpent(new Date(Date.now() + 86_400_000)), false);
 });

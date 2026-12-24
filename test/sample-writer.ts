@@ -9,7 +9,7 @@ export const sampleWriter: Writer = {
     return [`*(시험용 글) ${who}의 눈에 비친 ${me}의 모습이 여기에 나온다.*`];
   },
   async act({ me }, _soFar, wish) {
-    if (wish === '거절해 줘') throw new WriterError('Claude가 이 장면은 쓰지 않기로 했어요.');
+    if (wish === '거절해 줘') throw new WriterError('여기서는 더 보이지 않아요. 다르게 이어 보세요.');
     return [wish, `*(시험용 글) ${me}의 반응이 여기에 이어진다.*`];
   },
   async handBack({ who }, _soFar, wishes) {

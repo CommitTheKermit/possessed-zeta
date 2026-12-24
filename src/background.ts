@@ -17,7 +17,8 @@ async function askRelay(job: Job, args: unknown[]): Promise<Reply> {
       body: JSON.stringify(args),
     });
     return await response.json();
-  } catch {
-    return { error: '글 쓰는 서버에 닿지 못했어요. 서버가 켜져 있는지 봐 주세요.' };
+  } catch (error) {
+    console.error('[빙의] 중계 서버에 닿지 못했다. npm run relay 가 켜져 있는지 본다', error);
+    return { error: null };
   }
 }

@@ -26,7 +26,7 @@ import {
 import { WriterError, type Scene } from './writer.ts';
 import * as zeta from './zeta.ts';
 
-const SEND_TIP = '보내면 이 내용이 제타 대화에 남아요. 고쳐도 됩니다.';
+const SEND_TIP = '보내야 이야기에 남아요. 고쳐도 됩니다.';
 
 let session: Session = inZeta;
 let passages = new Map<string, Passage>();
@@ -54,7 +54,7 @@ async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer:
     return true;
   } catch (error) {
     console.error('[빙의]', error);
-    message = error instanceof WriterError ? error.message : '글을 받지 못했어요. 다시 눌러 주세요.';
+    message = error instanceof WriterError ? error.message : '눈앞이 흐려졌어요. 다시 해 보세요.';
     return false;
   } finally {
     waiting = false;
@@ -121,7 +121,7 @@ function leave() {
   const { anchor, paragraphs, wishes } = session;
   const passage = passageOf(session, passages.get(anchor));
   void ask(
-    '있었던 일을 줄이는 중',
+    '제자리로 돌아오는 중',
     async () => (passage ? writer.handBack(now, paragraphs, wishes) : []),
     async (speeches) => {
       if (session.kind !== 'possessing') return; // 기다리는 사이에 다른 방으로 갔다

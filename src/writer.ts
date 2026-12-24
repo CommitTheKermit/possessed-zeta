@@ -20,7 +20,7 @@ export interface Writer {
 
 export type Job = keyof Writer;
 
-/** 화면에 그대로 보여 줄 수 있는 까닭. 다른 오류의 말은 화면에 내보내지 않는다. */
+/** 화면에 그대로 보여 줄 수 있는 까닭. 이야기에서 깨지 않게 AI, 서버, 돈 이야기는 쓰지 않는다. */
 export class WriterError extends Error {}
 
 /** 확장 프로그램과 중계 서버가 주고받는 답. error 가 null 이면 까닭을 모르는 오류다. */

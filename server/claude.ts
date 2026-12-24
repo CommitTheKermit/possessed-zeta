@@ -10,7 +10,7 @@ const TIMEOUT = 28_000;
 
 export function claudeWriter(client: Anthropic, model: string, ledger: Ledger): Writer {
   async function ask(job: Job, scene: Scene, task: string): Promise<string> {
-    if (await ledger.isSpent()) throw new WriterError('오늘 쓸 수 있는 만큼 다 썼어요. 내일 다시 열려요.');
+    if (await ledger.isSpent()) throw new WriterError('오늘은 여기까지 볼 수 있어요. 내일 다시 이어져요.');
 
     const started = Date.now();
     const record = (result: string, message?: Anthropic.Beta.BetaMessage) =>
@@ -32,7 +32,7 @@ export function claudeWriter(client: Anthropic, model: string, ledger: Ledger): 
     const text = message.content.flatMap((block) => (block.type === 'text' ? block.text : [])).join('').trim();
     if (message.stop_reason === 'refusal' || text.startsWith(DECLINED)) {
       await record('refusal', message);
-      throw new WriterError('Claude가 이 장면은 쓰지 않기로 했어요.');
+      throw new WriterError('여기서는 더 보이지 않아요. 다르게 이어 보세요.');
     }
     const complete = message.stop_reason === 'end_turn' && text !== '';
     await record(complete ? 'ok' : `unusable: ${message.stop_reason}`, message);
