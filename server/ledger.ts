@@ -1,6 +1,4 @@
-/** Claude 를 부른 기록. 한 번에 한 줄씩 쌓고, 대화 본문은 남기지 않는다. */
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+/** Claude 를 부른 기록과 비용 어림. 대화 본문은 남기지 않는다. */
 import type { Job } from '../src/writer.ts';
 
 export type Call = {
@@ -16,30 +14,12 @@ export type Call = {
   result: string;
 };
 
-export type Ledger = ReturnType<typeof openLedger>;
-
-export function openLedger(file: string, dailyUsd: number) {
-  async function calls(): Promise<Call[]> {
-    const text = await readFile(file, 'utf8').catch((error) => {
-      if (error.code === 'ENOENT') return ''; // 아직 부른 적이 없다
-      throw error;
-    });
-    return text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
-  }
-
-  return {
-    async isSpent(now = new Date()): Promise<boolean> {
-      const today = (await calls()).filter((call) => sameDay(new Date(call.at), now));
-      return today.reduce((sum, call) => sum + call.usd, 0) >= dailyUsd;
-    },
-    async record(call: Call): Promise<void> {
-      await mkdir(dirname(file), { recursive: true });
-      await appendFile(file, JSON.stringify(call) + '\n');
-    },
-  };
+/** 어디에 적는지는 file-ledger.ts(이 컴퓨터)와 db-ledger.ts(수파베이스)가 정한다. */
+export interface Ledger {
+  /** 오늘 쓴 돈이 하루 한도에 닿았는가 */
+  isSpent(): Promise<boolean>;
+  record(call: Call): Promise<void>;
 }
-
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 type Tokens = {
   input_tokens: number;

@@ -6,6 +6,8 @@ import { WriterError, type Job, type Scene, type Writer } from '../src/writer.ts
 import { costOf, inputOf, type Ledger } from './ledger.ts';
 import { actTask, DECLINED, handBackTask, openTask, peekTask, rules, sceneText } from './prompts.ts';
 
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
+
 /** 크롬은 30초 넘게 답이 없는 확장 프로그램의 요청을 끊는다. */
 const TIMEOUT = 28_000;
 

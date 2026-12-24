@@ -1,13 +1,13 @@
 /** 중계 서버를 가짜 Claude 응답으로 시험한다. 돈이 드는 호출은 하지 않는다. */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
 import { claudeWriter } from '../server/claude.ts';
-import { costOf, openLedger, type Call } from '../server/ledger.ts';
+import { fileLedger } from '../server/file-ledger.ts';
+import { costOf, type Call } from '../server/ledger.ts';
 import { relay } from '../server/relay.ts';
 import { DEFAULTS } from '../src/prompts.ts';
 import type { Ask, Scene } from '../src/writer.ts';
@@ -29,7 +29,7 @@ function setup(text: string, { stop = 'end_turn', status = 200, dailyUsd = 1, mo
     },
   });
   const calls = (): Call[] => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  return { writer: claudeWriter(client, model, openLedger(file, dailyUsd), prompts), requests, calls, file };
+  return { writer: claudeWriter(client, model, fileLedger(file, dailyUsd), prompts), requests, calls, file };
 }
 
 test('이어 쓴 글을 문단으로 나누고, 부른 기록을 대화 본문 없이 남긴다', async () => {
@@ -81,7 +81,8 @@ test('하루 한도를 넘으면 부르지 않고, 다음 날 다시 열린다',
   await writer.peek(scene);
   await assert.rejects(writer.peek(scene), /오늘은 여기까지/);
   assert.equal(requests.length, 1);
-  assert.equal(await openLedger(file, 0.01).isSpent(new Date(Date.now() + 86_400_000)), false);
+  const tomorrow = () => new Date(Date.now() + 86_400_000);
+  assert.equal(await fileLedger(file, 0.01, tomorrow).isSpent(), false);
 });
 
 test('Haiku 에는 거절을 이어받을 모델을 붙이지 않는다', async () => {
@@ -97,17 +98,16 @@ test('모르는 모델은 비싼 쪽으로 어림한다', () => {
   assert.ok(costOf('claude-unknown', usage) > costOf('claude-opus-5-6', usage));
 });
 
-test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async (t) => {
-  const server = relay(() => sampleWriter);
-  const body: Ask = { args: [scene], prompts: DEFAULTS };
-  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
-  t.after(() => server.close());
-  const ask = (job: string, origin: string) =>
-    fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/${job}`, {
-      method: 'POST', headers: { origin }, body: JSON.stringify(body),
-    });
+test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async () => {
+  const handle = relay(() => sampleWriter);
+  const ask = (path: string, origin: string, args: unknown[] = [scene]) => {
+    const body: Ask = { args, prompts: DEFAULTS };
+    return handle(new Request(`https://relay.test/${path}`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) }));
+  };
   assert.equal((await ask('peek', 'https://example.com')).status, 403);
   assert.equal((await ask('constructor', 'chrome-extension://abc')).status, 404);
-  const reply = await ask('peek', 'chrome-extension://abc');
-  assert.match(JSON.stringify(await reply.json()), /이브의 속마음/);
+  assert.equal((await ask('peek', 'chrome-extension://abc', ['가'.repeat(60_000)])).status, 413);
+  for (const path of ['peek', 'functions/v1/relay/peek']) {
+    assert.match(await (await ask(path, 'chrome-extension://abc')).text(), /이브의 속마음/);
+  }
 });

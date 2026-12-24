@@ -8,7 +8,6 @@
   "action": { "default_title": "빙의 프롬프트 고치기" },
   "options_page": "prompts.html",
   "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {

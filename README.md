@@ -36,6 +36,10 @@ npm install && npm run build
 
 ## 중계 서버
 
+확장 프로그램의 부탁을 받아 Claude를 부르는 서버입니다. 같은 코드를 이 컴퓨터에서도, 수파베이스에서도 돌릴 수 있습니다.
+
+### 이 컴퓨터에서
+
 `.env.example`을 `.env`로 복사해 `ANTHROPIC_API_KEY`를 적고, 쓰는 동안 켜 둡니다.
 
 ```bash
@@ -51,6 +55,30 @@ npm run relay
 화면에 `눈앞이 흐려졌어요`가 나오면 서버가 켜져 있는지와 서버를 켠 터미널의 오류를 봅니다.
 
 부를 때마다 `logs/calls.jsonl`에 시각, 한 일, 모델, 토큰 수, 걸린 시간, 어림한 비용, 결과를 한 줄로 남깁니다. 대화 본문은 남기지 않습니다.
+
+### 수파베이스에서
+
+기록은 `calls` 표에 같은 모양으로 쌓이고, 하루 한도는 한국 시간으로 셉니다. 처음 한 번은 이렇게 올립니다.
+
+1. 수파베이스에서 프로젝트를 만들고, [Edge Function Secrets](https://supabase.com/dashboard/project/_/functions/secrets)에 `ANTHROPIC_API_KEY`를 적습니다. `MODEL`과 `DAILY_USD`도 여기에 적을 수 있습니다.
+2. 표와 함수를 올립니다.
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref 프로젝트ID
+   npx supabase db push --remote
+   npx supabase functions deploy relay
+   ```
+
+3. 확장 프로그램이 그 주소를 부르게 다시 만듭니다.
+
+   ```bash
+   RELAY_URL=https://프로젝트ID.supabase.co/functions/v1/relay npm run build
+   ```
+
+주소는 누구나 알 수 있고 확장 프로그램인 척 부를 수도 있습니다. 그래서 하루 한도를 두고, Claude Console에서도 이 키의 워크스페이스에 월 지출 한도를 겁니다. 하루 한도는 부르기 전에 보므로, 여러 부탁이 한꺼번에 오면 조금 넘을 수 있습니다.
+
+무료 프로젝트는 일주일쯤 DB를 쓰지 않으면 멈출 수 있습니다.
 
 ## 코드
 
@@ -69,8 +97,12 @@ npm run relay
 | `src/content.ts` | 위를 잇는 흐름. 제타가 다시 그리면 빠진 조각을 다시 붙인다 |
 | `server/prompts.ts` | 부탁에 이름과 지금까지의 글을 채운다 |
 | `server/claude.ts` | Claude를 불러 `Writer`를 지킨다. 거절과 끊긴 답을 가린다 |
-| `server/ledger.ts` | 호출 기록, 비용 어림, 하루 한도 |
-| `server/relay.ts`, `server/main.ts` | `Writer`를 HTTP로 내놓는다. 확장 프로그램에서 온 부탁만 받는다 |
+| `server/ledger.ts` | 호출 기록의 모양(`Ledger`)과 비용 어림 |
+| `server/file-ledger.ts`, `server/db-ledger.ts` | 기록과 하루 한도. 파일에 적는 것과 수파베이스 표에 적는 것 |
+| `server/relay.ts` | `Writer`를 HTTP로 내놓는다. 확장 프로그램에서 온 부탁만 받는다 |
+| `server/main.ts`, `server/node.ts` | 위를 이어 이 컴퓨터에서 켠다 |
+| `supabase/functions/relay/index.ts` | 위를 이어 수파베이스에서 켠다 |
+| `supabase/migrations/` | `calls` 표 |
 
 지키는 것: 제타 서버를 직접 부르지 않고, 메시지를 대신 보내지 않습니다.
 

@@ -9,16 +9,19 @@ import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright';
+import { nodeServer } from '../server/node.ts';
 import { relay } from '../server/relay.ts';
 import { DEFAULTS, type Prompts } from '../src/prompts.ts';
 import { sampleWriter } from './sample-writer.ts';
 
 /** 중계 서버가 마지막으로 받은 프롬프트 */
 let received: Prompts;
-const server = relay((prompts) => {
-  received = prompts;
-  return sampleWriter;
-});
+const server = nodeServer(
+  relay((prompts) => {
+    received = prompts;
+    return sampleWriter;
+  }),
+);
 const errors: string[] = [];
 let browser: BrowserContext;
 let page: Page;

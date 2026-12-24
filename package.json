@@ -27,6 +27,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
+    "@anthropic-ai/sdk": "^1.25.0",
+    "postgres": "^3.4.11"
   }
 }

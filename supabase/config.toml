@@ -1,0 +1,5 @@
+project_id = "zeta-possess"
+
+# 로그인 없이 쓰는 확장 프로그램이 부른다. 누가 부르는지와 하루 한도는 함수 안에서 본다
+[functions.relay]
+verify_jwt = false
