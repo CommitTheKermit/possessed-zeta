@@ -36,7 +36,7 @@ npm run relay
 
 | 설정 | 뜻 | 적지 않으면 |
 | --- | --- | --- |
-| `MODEL` | 글을 쓰는 모델 | `claude-opus-5-6` |
+| `MODEL` | 글을 쓰는 모델 | `claude-haiku-5-5` |
 | `DAILY_USD` | 하루에 쓸 수 있는 돈(달러, 어림값). 넘으면 그날은 Claude를 부르지 않는다 | `1` |
 | `PORT` | 서버 포트. 바꾸면 `RELAY_URL=http://127.0.0.1:포트 npm run build`로 다시 만든다 | `8787` |
 

@@ -4,7 +4,7 @@ import { claudeWriter } from './claude.ts';
 import { openLedger } from './ledger.ts';
 import { relay } from './relay.ts';
 
-const { ANTHROPIC_API_KEY, MODEL = 'claude-opus-5-6', DAILY_USD = '1', PORT = '8787' } = process.env;
+const { ANTHROPIC_API_KEY, MODEL = 'claude-haiku-5-5', DAILY_USD = '1', PORT = '8787' } = process.env;
 if (!ANTHROPIC_API_KEY) {
   console.error('ANTHROPIC_API_KEY 가 없습니다. .env.example 을 .env 로 복사하고 키를 적어 주세요.');
   process.exit(1);
