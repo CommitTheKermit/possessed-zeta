@@ -53,7 +53,7 @@ async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer:
     await then(answer);
     return true;
   } catch (error) {
-    console.error('[빙의]', error);
+    console.error('[포제스드 제타]', error);
     message = error instanceof WriterError ? error.message : '눈앞이 흐려졌어요. 다시 해 보세요.';
     return false;
   } finally {

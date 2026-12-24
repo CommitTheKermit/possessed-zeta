@@ -23,7 +23,7 @@ async function askRelay(job: Job, args: unknown[]): Promise<Reply> {
     });
     return await response.json();
   } catch (error) {
-    console.error('[빙의] 중계 서버에 닿지 못했다. npm run relay 가 켜져 있는지 본다', error);
+    console.error('[포제스드 제타] 중계 서버에 닿지 못했다', RELAY_URL, error);
     return { error: null };
   }
 }

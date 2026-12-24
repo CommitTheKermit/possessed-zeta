@@ -1,9 +1,9 @@
 # 작업 규칙
 
+- 제품 이름은 포제스드 제타(`possessed-zeta`)다(사용자 결정 2026-12-25). 기능을 말할 때의 "빙의"와 수파베이스 프로젝트 이름 `zeta-possess`는 그대로 쓴다.
 - 쓰는 법, 설치, 파일별 역할은 `README.md`에 있다. 코드를 고치기 전에 읽는다.
 - 프롬프트, 모델, 호출 기록, 하루 한도를 고칠 때는 `README.md`의 "프롬프트 고치기", "중계 서버" 절과 `src/prompts.ts`, `server/`를 읽는다. 시험은 `test/server.test.ts`이고 가짜 응답을 쓴다.
 - 제타 화면을 읽는 코드를 고칠 때는 `docs/zeta-dom.md`를 먼저 읽는다.
-
 - 수파베이스에 올리거나 표를 바꿀 때는 `README.md`의 "수파베이스에서" 절과 `supabase/`를 읽는다. `server/`의 코드는 Node와 Deno 양쪽에서 돌아야 한다(Node 전용은 `main.ts`, `node.ts`, `file-ledger.ts`뿐이다). 올린 곳은 서울 프로젝트 `zeta-possess`(`faytuzrapnilthjwvlgl`)다.
 
 ## 지킬 것

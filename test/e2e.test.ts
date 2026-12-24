@@ -35,7 +35,7 @@ declare global {
 
 before(async () => {
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
-  const dist = mkdtempSync(join(tmpdir(), 'zeta-possess-'));
+  const dist = mkdtempSync(join(tmpdir(), 'possessed-zeta-'));
   const RELAY_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   execFileSync('node', ['build.mjs'], { env: { ...process.env, OUT: dist, RELAY_URL } });
 

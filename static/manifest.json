@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "빙의 for zeta",
+  "name": "포제스드 제타",
   "version": "0.1.0",
   "description": "제타 대화 도중 상대 캐릭터의 속마음을 보고, 그 캐릭터가 되어 이야기를 이어 씁니다. 이때 화면에 있는 대화를 Claude에 보냅니다.",
   "minimum_chrome_version": "123",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_title": "빙의 프롬프트 고치기" },
+  "action": { "default_title": "포제스드 제타 프롬프트 고치기" },
   "options_page": "prompts.html",
   "permissions": ["storage"],
   "background": { "service_worker": "background.js" },

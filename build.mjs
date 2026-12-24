@@ -1,8 +1,8 @@
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { context } from 'esbuild';
 
-// 시험은 다른 폴더와 다른 중계 서버로 만든다
-const { OUT = 'dist', RELAY_URL = 'http://127.0.0.1:8787' } = process.env;
+// 적지 않으면 수파베이스에 올린 중계 서버를 부른다. 시험은 다른 폴더와 다른 중계 서버로 만든다
+const { OUT = 'dist', RELAY_URL = 'https://faytuzrapnilthjwvlgl.supabase.co/functions/v1/relay' } = process.env;
 
 await rm(OUT, { recursive: true, force: true });
 await cp('static', OUT, { recursive: true });
