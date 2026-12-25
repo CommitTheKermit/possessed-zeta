@@ -12,14 +12,19 @@ import { chromium, type BrowserContext, type Frame, type Page } from 'playwright
 import { nodeServer } from '../server/node.ts';
 import { relay } from '../server/relay.ts';
 import { DEFAULTS, type Prompts } from '../src/prompts.ts';
+import type { Scene } from '../src/writer.ts';
 import { sampleWriter } from './sample-writer.ts';
 
-/** 중계 서버가 마지막으로 받은 프롬프트 */
-let received: Prompts;
+/** 중계 서버가 마지막으로 받은 장면과 프롬프트 */
+let received: { scene: Scene; prompts: Prompts };
 const server = nodeServer(
   relay((prompts) => {
-    received = prompts;
-    return sampleWriter;
+    const see = (scene: Scene) => void (received = { scene, prompts });
+    return {
+      ...sampleWriter,
+      peek: (scene) => (see(scene), sampleWriter.peek(scene)),
+      act: (scene, ...rest) => (see(scene), sampleWriter.act(scene, ...rest)),
+    };
   }),
 );
 const errors: string[] = [];
@@ -78,6 +83,7 @@ beforeEach(async () => {
 });
 
 const button = (name: string) => zeta.getByRole('button', { name, exact: true });
+const settings = (who: string) => button(`${who}의 설명과 글 쓰는 법`);
 const characterInput = () => zeta.getByLabel('이브의 말이나 행동');
 const shot = (name: string) => page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
 
@@ -281,41 +287,65 @@ test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나
   await button('이브로 계속하기').waitFor();
 });
 
-test('옵션 화면에서 프롬프트를 고치면 다음 글부터 쓰이고, 기본으로 되돌릴 수 있다', async () => {
-  const worker = browser.serviceWorkers()[0]!;
-  const options = await browser.newPage();
-  await options.goto(await worker.evaluate(() => chrome.runtime.getURL(chrome.runtime.getManifest().options_page!)));
-  const filled = options.locator('footer button:disabled'); // 저장된 글을 다 채우면 꺼진다
-  const field = options.getByLabel('속마음');
-  const save = options.getByRole('button', { name: '저장' });
-  const reset = options.getByRole('button', { name: '기본으로 되돌리기' });
-  await filled.waitFor();
-  for (const [name, text] of Object.entries(DEFAULTS)) {
-    assert.equal(await options.locator(`[name="${name}"]`).inputValue(), text, '지금 쓰는 글이 그대로 보인다');
-  }
+test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙의한 동안 고쳐도 다음 글부터 쓰인다', async () => {
+  await settings('이브').click();
+  const about = zeta.getByLabel('이브의 설명', { exact: false }).and(zeta.locator('textarea'));
+  await about.waitFor();
+  assert.equal(await about.evaluate((input) => document.activeElement === input), true);
+  await shot('8-sheet');
+  await about.fill('북쪽에서 온 용병.');
+  await zeta.locator('.zp-sheet h2').click(); // 창 안을 눌러도 닫히지 않는다
+  await zeta.locator('.zp-sheet > div').click({ position: { x: 4, y: 100 } });
+  assert.equal(await about.inputValue(), '북쪽에서 온 용병.');
+  await button('닫기').click();
+  await zeta.locator('.zp-sheet').waitFor({ state: 'detached' });
+
+  await becomeEve();
+  assert.equal(received.scene.about, '북쪽에서 온 용병.');
+  await settings('이브').click();
+  assert.equal(await about.inputValue(), '북쪽에서 온 용병.');
+  await about.fill('남쪽에서 온 용병.');
+  await page.keyboard.press('Escape');
+  await zeta.locator('.zp-sheet').waitFor({ state: 'detached' });
+  await writeAsEve('가자.');
+  assert.equal(received.scene.about, '남쪽에서 온 용병.');
+  await button('Guest로 돌아가기').click();
+  await button('이브의 속마음').waitFor();
+
+  await button('Next answer').click();
+  await button('카이의 속마음').click();
+  await button('카이로 계속하기').waitFor();
+  assert.deepEqual([received.scene.who, received.scene.about], ['카이', '']);
+  assert.deepEqual(errors, []);
+});
+
+test('대화방에서 프롬프트를 고치면 다음 글부터 쓰이고, 기본으로 되돌릴 수 있다', async () => {
+  const open = async () => {
+    await settings('이브').click();
+    await zeta.getByText('글 쓰는 법', { exact: true }).click();
+  };
+  const field = (name: string) => zeta.locator('.zp-sheet details section', { hasText: name }).locator('textarea');
+  const reset = button('기본으로 되돌리기');
+  await open();
+  const shown = await zeta.locator('.zp-sheet details textarea').evaluateAll((all) => all.map((input) => (input as HTMLTextAreaElement).value));
+  assert.deepEqual(shown, Object.values(DEFAULTS), '지금 쓰는 글이 그대로 보인다');
   assert.equal(await reset.count(), 0);
-  await options.screenshot({ path: new URL('./shots/8-prompts.png', import.meta.url).pathname });
 
-  await field.fill('{캐릭터}의 속마음을 한 문장으로.');
-  await options.getByText('아직 저장하지 않았습니다.').waitFor();
-  await options.screenshot({ path: new URL('./shots/9-prompts-edited.png', import.meta.url).pathname });
-  await save.click();
-  await options.getByText('저장했습니다.').waitFor();
-  await options.reload();
-  await filled.waitFor();
-  assert.equal(await field.inputValue(), '{캐릭터}의 속마음을 한 문장으로.');
-
+  await field('속마음을 볼 때').fill('{캐릭터}의 속마음을 한 문장으로.');
+  await shot('9-sheet-prompts');
+  await zeta.locator('.zp-sheet').dispatchEvent('pointerdown'); // 창 밖
+  await zeta.locator('.zp-sheet').waitFor({ state: 'detached' });
   await button('이브의 속마음').click();
   await button('이브로 계속하기').waitFor();
-  assert.deepEqual(received, { ...DEFAULTS, peek: '{캐릭터}의 속마음을 한 문장으로.' });
+  assert.deepEqual(received.prompts, { ...DEFAULTS, peek: '{캐릭터}의 속마음을 한 문장으로.' });
+  await button('접기').click();
 
+  await page.setViewportSize({ width: 375, height: 700 });
+  await open();
+  await shot('10-sheet-narrow');
+  assert.equal(await zeta.evaluate(() => document.querySelector('.zp-sheet > div')!.scrollWidth <= document.querySelector('.zp-sheet > div')!.clientWidth), true);
   await reset.click();
-  await save.click();
-  await options.getByText('저장했습니다.').waitFor();
+  assert.equal(await field('속마음을 볼 때').inputValue(), DEFAULTS.peek);
+  const worker = browser.serviceWorkers()[0]!;
   assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get('prompts')), { prompts: {} }, '고친 것만 남긴다');
-
-  await options.setViewportSize({ width: 375, height: 700 });
-  await options.screenshot({ path: new URL('./shots/10-prompts-narrow.png', import.meta.url).pathname });
-  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '좁아도 넘치지 않는다');
-  await options.close();
 });

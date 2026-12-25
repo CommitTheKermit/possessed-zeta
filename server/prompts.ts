@@ -10,8 +10,10 @@ const fill = (prompt: string, { who, me }: Scene) =>
 
 const sofarText = (soFar: string[]) => `<지금까지의 1인칭 글>\n${soFar.join('\n\n')}\n</지금까지의 1인칭 글>`;
 
-export const sceneText = ({ talk }: Scene) =>
-  `<대화>\n${talk.map(({ who, text }) => `${who ?? '내레이터'}: ${text}`).join('\n\n')}\n</대화>`;
+const aboutText = (about = '') => (about.trim() === '' ? '' : `<캐릭터 설명>\n${about.trim()}\n</캐릭터 설명>\n\n`);
+
+export const sceneText = ({ talk, about }: Scene) =>
+  `${aboutText(about)}<대화>\n${talk.map(({ who, text }) => `${who ?? '내레이터'}: ${text}`).join('\n\n')}\n</대화>`;
 
 /** 거절하는 법은 claude.ts 와의 약속이라 고칠 수 없게 여기서 붙인다. */
 export const rules = (prompts: Prompts, scene: Scene) =>

@@ -1,9 +1,10 @@
-/** 이 브라우저에 남기는 것: 끝난 빙의와 고친 프롬프트 */
+/** 이 브라우저에 남기는 것: 끝난 빙의, 고친 프롬프트, 캐릭터 설명 */
 import { DEFAULTS, type Prompts } from './prompts.ts';
 import type { Passage } from './session.ts';
 
 const PROMPTS = 'prompts';
 const PASSAGES = 'passages';
+const ABOUT = 'about';
 
 /** 제타의 메시지 하나에 글 하나가 붙는다. */
 type Saved = Record<string, Passage>;
@@ -28,4 +29,17 @@ export async function loadPrompts(): Promise<Prompts> {
 export async function savePrompts(prompts: Prompts): Promise<void> {
   const edited = Object.entries(prompts).filter(([name, text]) => text.trim() !== '' && text !== DEFAULTS[name as keyof Prompts]);
   await chrome.storage.local.set({ [PROMPTS]: Object.fromEntries(edited) });
+}
+
+/** 캐릭터 설명은 이름으로 찾는다. 다른 작품이라도 이름이 같으면 같은 설명이 붙는다. */
+async function loadAbouts(): Promise<Record<string, string>> {
+  return ((await chrome.storage.local.get(ABOUT))[ABOUT] as Record<string, string> | undefined) ?? {};
+}
+
+export async function loadAbout(who: string): Promise<string> {
+  return (await loadAbouts())[who] ?? '';
+}
+
+export async function saveAbout(who: string, text: string): Promise<void> {
+  await chrome.storage.local.set({ [ABOUT]: { ...(await loadAbouts()), [who]: text } });
 }

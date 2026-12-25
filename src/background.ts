@@ -5,9 +5,6 @@ import type { Ask, Job, Reply } from './writer.ts';
 /** build.mjs 가 채운다. */
 declare const RELAY_URL: string;
 
-/** 오른쪽 클릭의 '옵션' 과 같은 화면을 연다. */
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
-
 chrome.runtime.onMessage.addListener((request: { job: Job; args: unknown[] }, _sender, reply) => {
   void askRelay(request.job, request.args).then(reply);
   return true; // 답을 나중에 준다

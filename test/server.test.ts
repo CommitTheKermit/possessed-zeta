@@ -50,6 +50,17 @@ test('고친 프롬프트에 이름을 채워 보내고, 거절하는 법은 늘
   assert.equal(requests[0].messages[0].content.at(-1).text, '이브가 Guest를 본다.');
 });
 
+test('적어 둔 캐릭터 설명은 대화 앞에 붙고, 비어 있으면 아무것도 붙지 않는다', async () => {
+  const { writer, requests } = setup('*생각*');
+  await writer.peek({ ...scene, about: ' 북쪽에서 온 용병. ' });
+  await writer.peek({ ...scene, about: ' ' });
+  await writer.peek(scene); // 설명을 모르는 옛 확장 프로그램
+  const [described, blank, old] = requests.map((request) => request.messages[0].content[0].text);
+  assert.ok(described.startsWith('<캐릭터 설명>\n북쪽에서 온 용병.\n</캐릭터 설명>\n\n<대화>'));
+  assert.ok(blank.startsWith('<대화>'));
+  assert.equal(blank, old);
+});
+
 test('돌아올 때의 답을 말과 지문으로 읽는다', async () => {
   const { writer } = setup('@이브: 비켜.\n@내레이터: 이브가 문을 연다.');
   assert.deepEqual(await writer.handBack(scene, [], ['비켜.']), [{ who: '이브', text: '비켜.' }, { who: null, text: '이브가 문을 연다.' }]);

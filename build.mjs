@@ -15,7 +15,7 @@ await writeFile(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2));
 
 const build = await context({
   format: 'iife',
-  entryPoints: ['src/content.ts', 'src/background.ts', 'src/style.css', 'src/prompts-page.ts', 'src/prompts-page.css'],
+  entryPoints: ['src/content.ts', 'src/background.ts', 'src/style.css'],
   outdir: OUT,
   define: { RELAY_URL: JSON.stringify(RELAY_URL) },
   bundle: true,

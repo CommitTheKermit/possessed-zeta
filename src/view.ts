@@ -5,7 +5,7 @@ import { OURS } from './zeta.ts';
 
 type Child = Node | string | null;
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: Child[]) {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: Child[]) {
   const node = document.createElement(tag);
   node.className = className;
   node.append(...children.filter((child) => child !== null));
@@ -16,6 +16,7 @@ const PATHS = {
   eye: 'M1.3 8S3.700 3.500 8 3.500 14.700 8 14.700 8 12.300 12.500 8 12.500 1.300 8 1.300 8zM8 6.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z',
   down: 'M3.500 6L8 10.500 12.500 6',
   send: 'M4 2.800v10.400l9.500-5.200z',
+  ghost: 'M3.500 13.500V6.500a4.500 4.500 0 019 0v7l-1.500-1.300-1.500 1.300L8 12.200l-1.500 1.300L5 12.200zM6.400 6.500v1M9.600 6.500v1',
 } as const;
 
 function icon(name: keyof typeof PATHS): SVGSVGElement {
@@ -45,6 +46,16 @@ export function chip(label: string, onPress: () => void, faceSrc: string | null 
     event.stopPropagation();
     onPress();
   });
+  return button;
+}
+
+/** 캐릭터 설명과 프롬프트를 고치는 창을 여는 단추 */
+export function ghostButton(who: string, onPress: () => void) {
+  const button = chip('', onPress);
+  button.classList.add('zp-ghost');
+  button.append(icon('ghost'));
+  button.title = `${who}의 설명과 글 쓰는 법`;
+  button.setAttribute('aria-label', button.title);
   return button;
 }
 
@@ -93,6 +104,7 @@ export function characterComposer(
   /** 글을 받지 못했으면 false. 쓴 말을 지우지 않는다. */
   onWrite: (wish: string) => Promise<boolean>,
   onLeave: () => void,
+  onSettings: () => void,
 ): CharacterComposer {
   const status = note('');
   const input = el('textarea', 'zp-input');
@@ -126,7 +138,7 @@ export function characterComposer(
 
   const box = el('div', 'zp-box', el('span', 'zp-mode', face(faceSrc), who), input, send);
   return {
-    root: el('div', `${OURS} zp-composer`, el('div', 'zp-row', back, status), box),
+    root: el('div', `${OURS} zp-composer`, el('div', 'zp-row', back, ghostButton(who, onSettings), status), box),
     status(text, busy) {
       status.textContent = text;
       send.disabled = back.disabled = input.readOnly = busy;

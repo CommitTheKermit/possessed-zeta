@@ -217,3 +217,101 @@
   pointer-events: none;
   background: radial-gradient(ellipse 620px var(--zp-open) at 50% 50%, transparent 84%, #000 100%);
 }
+
+/* 캐릭터 설명과 프롬프트를 고치는 창 */
+.zp-ghost {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.zp-sheet {
+  width: min(560px, 100% - 32px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--zp-line);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #151516;
+  color-scheme: dark;
+  word-break: keep-all;
+}
+.zp-sheet > div {
+  max-height: min(720px, 100dvh - 48px);
+  padding: 0 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.zp-sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.zp-sheet header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 -24px;
+  padding: 16px 16px 16px 24px;
+  background: #151516;
+}
+.zp-sheet h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+.zp-sheet label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zp-field-name {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.zp-sheet textarea {
+  field-sizing: content; /* 글 전체가 보이게 늘어난다 */
+  width: 100%;
+  min-height: 120px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 4px 16px 16px; /* 제타의 캐릭터 말풍선 */
+  outline: none;
+  resize: none;
+  background: #212122;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.zp-sheet textarea:focus {
+  border-color: #8f63ff;
+}
+.zp-sheet textarea::placeholder {
+  color: var(--zp-white-50);
+}
+.zp-sheet details {
+  margin-top: 20px;
+  border-top: 1px solid var(--zp-line);
+}
+.zp-sheet summary {
+  padding: 16px 0;
+  color: #e5e7eb;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zp-sheet p {
+  margin: 0;
+}
+.zp-sheet details section {
+  margin-top: 24px;
+}
+.zp-sheet section .zp-chip {
+  margin-top: 8px;
+}

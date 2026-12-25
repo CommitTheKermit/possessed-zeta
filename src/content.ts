@@ -8,6 +8,7 @@
  */
 import { relayWriter as writer } from './relay-writer.ts';
 import { act, inZeta, passageOf, peek, possess, type Passage, type Session } from './session.ts';
+import { openSheet } from './sheet.ts';
 import { toZetaInput } from './speech.ts';
 import { loadPassages, savePassage } from './store.ts';
 import {
@@ -18,6 +19,7 @@ import {
   door,
   eyeText,
   folded,
+  ghostButton,
   nameWith,
   note,
   thread,
@@ -182,7 +184,12 @@ function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
   return {
     mark: `${speaker.who}:${anchor}:${waiting}:${message}`,
     before: zeta.toolsIn(item),
-    draw: () => door(chip(`${speaker.who}의 속마음`, () => openPeek(anchor), speaker.face, waiting), note(message)),
+    draw: () =>
+      door(
+        chip(`${speaker.who}의 속마음`, () => openPeek(anchor), speaker.face, waiting),
+        ghostButton(speaker.who, () => void openSheet(speaker.who)),
+        note(message),
+      ),
   };
 }
 
@@ -231,7 +238,8 @@ function attachComposer() {
     composer = null;
     return;
   }
-  composer ??= characterComposer(scene.who, scene.me, face, write, leave);
+  const { who, me } = scene;
+  composer ??= characterComposer(who, me, face, write, leave, () => void openSheet(who));
   composer.status(message, waiting);
   composer.root.style.setProperty('--zp-accent', zeta.accent());
   const zetaBox = zeta.composer();
