@@ -33,7 +33,7 @@ export async function savePrompts(prompts: Prompts): Promise<void> {
 }
 
 /** 캐릭터 설명은 이름으로 찾는다. 다른 작품이라도 이름이 같으면 같은 설명이 붙는다. */
-async function loadAbouts(): Promise<Record<string, string>> {
+export async function loadAbouts(): Promise<Record<string, string>> {
   return ((await chrome.storage.local.get(ABOUT))[ABOUT] as Record<string, string> | undefined) ?? {};
 }
 

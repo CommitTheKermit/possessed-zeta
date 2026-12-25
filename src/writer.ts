@@ -1,7 +1,7 @@
 import type { Prompts } from './prompts.ts';
 import type { Speech } from './speech.ts';
 
-/** 글쓴이가 알아야 하는 장면. me 는 내가 제타에서 쓰는 이름, about 은 내가 적어 둔 캐릭터 설명이다. */
+/** 글쓴이가 알아야 하는 장면. me 는 내가 제타에서 쓰는 이름, about 은 장면에 나온 캐릭터들에 대해 내가 적어 둔 설명이다. */
 export type Scene = { who: string; me: string; talk: Speech[]; about?: string };
 
 /**

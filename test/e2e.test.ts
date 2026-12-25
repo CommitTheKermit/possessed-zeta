@@ -274,11 +274,14 @@ test('여럿이 나온 답에서는 상대할 캐릭터를 고르고, 남는 글
   await zeta.locator('.zp-sheet textarea').fill('리나의 엄마.');
   await button('닫기').click();
   await asCharacter(martina, '길을 잃었나요?');
-  assert.equal(received.scene.about, '리나의 엄마.');
+  assert.equal(received.scene.about, `[${martina}]\n리나의 엄마.`);
 
   await button(`${lina} 고르기`).click();
+  await button(`${lina}의 설명`).click();
+  await zeta.locator('.zp-sheet textarea').fill('낯을 가린다.');
+  await button('닫기').click();
   await asCharacter(lina, '가까이 오지 마.');
-  assert.equal(received.scene.about, '');
+  assert.equal(received.scene.about, `[${lina}]\n낯을 가린다.\n\n[${martina}]\n리나의 엄마.`, '함께 나온 캐릭터의 설명도 간다');
   await button(`${martina}로 있었던 동안`).click();
   const passage = (text: string) => zeta.locator('.zp-passage', { hasText: text });
   assert.match((await passage('길을 잃었나요?').textContent())!, /^마르티나 페르나로 있었던 동안/);
@@ -286,6 +289,10 @@ test('여럿이 나온 답에서는 상대할 캐릭터를 고르고, 남는 글
   await shot('12-two-passages');
   await page.setViewportSize({ width: 375, height: 700 });
   await shot('13-two-narrow');
+  await zeta.evaluate(() => window.fake.go('b'));
+  await button('로웰의 속마음').click();
+  await button('로웰로 계속하기').waitFor();
+  assert.equal(received.scene.about, '', '장면에 없는 캐릭터의 설명은 가지 않는다');
   assert.deepEqual(errors, []);
 });
 
@@ -331,7 +338,7 @@ test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나
   await button('이브로 계속하기').waitFor();
 });
 
-test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙의한 동안 고쳐도 다음 글부터 쓰인다', async () => {
+test('대화방에서 적은 캐릭터 설명이 함께 가고, 빙의한 동안 고쳐도 다음 글부터 쓰인다', async () => {
   await button('이브의 설명').click();
   const about = zeta.locator('.zp-sheet textarea'); // 칸이 하나뿐이다
   await about.waitFor();
@@ -345,21 +352,17 @@ test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙
   await zeta.locator('.zp-sheet').waitFor({ state: 'detached' });
 
   await becomeEve();
-  assert.equal(received.scene.about, '북쪽에서 온 용병.');
+  assert.equal(received.scene.about, '[이브]\n북쪽에서 온 용병.');
   await button('이브의 설명').click();
   assert.equal(await about.inputValue(), '북쪽에서 온 용병.');
   await about.fill('남쪽에서 온 용병.');
   await page.keyboard.press('Escape');
   await zeta.locator('.zp-sheet').waitFor({ state: 'detached' });
   await writeAsEve('가자.');
-  assert.equal(received.scene.about, '남쪽에서 온 용병.');
+  assert.equal(received.scene.about, '[이브]\n남쪽에서 온 용병.');
   await button('Guest로 돌아가기').click();
   await button('이브의 속마음').waitFor();
 
-  await button('Next answer').click();
-  await button('카이의 속마음').click();
-  await button('카이로 계속하기').waitFor();
-  assert.deepEqual([received.scene.who, received.scene.about], ['카이', '']);
   assert.deepEqual(errors, []);
 });
 
