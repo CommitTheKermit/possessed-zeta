@@ -31,6 +31,7 @@ import { WriterError, type Scene } from './writer.ts';
 import * as zeta from './zeta.ts';
 
 const SEND_TIP = '보내야 이야기에 남아요. 고쳐도 됩니다.';
+const LOST_TIP = '있었던 일을 옮겨 적지 못했어요. 읽던 글은 여기 남아 있어요.';
 
 let session: Session = inZeta;
 let passages: Passages = new Map();
@@ -70,14 +71,15 @@ async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer:
 
 function openPeek(anchor: string, speaker: Speaker) {
   const now = readScene(speaker.who);
-  scene = now;
-  face = speaker.face;
-  home = zeta.log();
+  const room = zeta.log();
   void ask(
     `${now.who}의 마음을 들여다보는 중`,
     () => writer.peek(now),
     (thought) => {
       session = peek(anchor, now.who, thought);
+      scene = now;
+      face = speaker.face;
+      home = room;
       zeta.scrollToLatest();
     },
   );
@@ -119,26 +121,36 @@ async function write(wish: string) {
   );
 }
 
+/** 먼저 돌아오고, 있었던 일은 그 뒤에 받아 적는다. 글을 받지 못해도 빙의에 갇히지 않는다. */
 function leave() {
   const now = scene;
   if (!now || session.kind !== 'possessing') return;
   const { paragraphs, wishes } = session;
-  const passage = passageOf(session, passages.get(keyOf(session)));
+  const leftRoom = () => zeta.log() !== home;
   void ask(
-    '제자리로 돌아오는 중',
-    async () => (passage ? writer.handBack(now, paragraphs, wishes) : []),
-    async (speeches) => {
-      if (session.kind !== 'possessing') return; // 기다리는 사이에 다른 방으로 갔다
-      if (passage) await keep(passage);
-      await blink(() => {
-        session = inZeta;
-        attach();
+    wishes.length === 0 ? '제자리로 돌아오는 중' : '있었던 일을 옮겨 적는 중',
+    async () => {
+      await blink(backToZeta);
+      if (wishes.length === 0 || leftRoom()) return [];
+      return writer.handBack(now, paragraphs, wishes).catch((cause) => {
+        if (leftRoom()) return [];
+        throw new WriterError(LOST_TIP, { cause });
       });
-      if (!passage) return;
+    },
+    (speeches) => {
+      if (speeches.length === 0 || leftRoom()) return;
       zeta.fillComposer(toZetaInput(speeches));
       message = SEND_TIP;
     },
   );
+}
+
+/** 쓰던 글을 남기고 원래 화면으로 돌린다. */
+function backToZeta() {
+  const passage = session.kind === 'zeta' ? null : passageOf(session, passages.get(keyOf(session)));
+  session = inZeta;
+  if (passage) void keep(passage);
+  attach();
 }
 
 /** 저장을 기다리는 사이에 화면을 다시 그려도 보이게, 먼저 넣고 저장한다. */
@@ -201,7 +213,8 @@ const settings = (who: string) => [
 ];
 
 function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
-  if (session.kind !== 'zeta' || !anchor || !zeta.isLatest(item) || zeta.isStreaming()) return null;
+  if (session.kind === 'possessing' || !anchor || !zeta.isLatest(item) || zeta.isStreaming()) return null;
+  if (session.kind === 'peeking' && session.anchor === anchor) return null; // 속마음이 이 답에 펼쳐져 있다
   const all = speakers();
   const speaker = all.find(({ who }) => who === chosen) ?? all.at(-1);
   if (!speaker) return null;
@@ -275,12 +288,9 @@ function attachComposer() {
   if (zetaBox && zetaBox.nextElementSibling !== composer.root) zetaBox.after(composer.root);
 }
 
-/** 다른 방으로 가면 대화 목록이 새로 생긴다. 쓰던 글은 남기고 원래 화면으로 돌린다. */
+/** 다른 방으로 가면 대화 목록이 새로 생긴다. */
 function leaveIfRoomChanged() {
-  if (session.kind === 'zeta' || zeta.log() === home) return;
-  const passage = passageOf(session, passages.get(keyOf(session)));
-  session = inZeta;
-  if (passage) void keep(passage);
+  if (session.kind !== 'zeta' && zeta.log() !== home) backToZeta();
 }
 
 // ---- 시작 ----

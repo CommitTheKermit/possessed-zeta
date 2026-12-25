@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { after, before, beforeEach, test } from 'node:test';
 import { build } from 'esbuild';
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright';
@@ -17,6 +18,8 @@ import { sampleWriter } from './sample-writer.ts';
 
 /** 중계 서버가 마지막으로 받은 장면과 프롬프트 */
 let received: { scene: Scene; prompts: Prompts };
+/** 돌아올 때의 답을 이것이 풀릴 때까지 붙잡아 둔다. */
+let held: Promise<void> | null = null;
 const server = nodeServer(
   relay((prompts) => {
     const see = (scene: Scene) => void (received = { scene, prompts });
@@ -24,6 +27,7 @@ const server = nodeServer(
       ...sampleWriter,
       peek: (scene) => (see(scene), sampleWriter.peek(scene)),
       act: (scene, ...rest) => (see(scene), sampleWriter.act(scene, ...rest)),
+      handBack: async (...args) => (await held, sampleWriter.handBack(...args)),
     };
   }),
 );
@@ -45,7 +49,7 @@ before(async () => {
   execFileSync('node', ['build.mjs'], { env: { ...process.env, OUT: dist, RELAY_URL } });
 
   const script = await build({
-    entryPoints: [new URL('./fake-zeta/room.tsx', import.meta.url).pathname],
+    entryPoints: [fileURLToPath(new URL('./fake-zeta/room.tsx', import.meta.url))],
     bundle: true, write: false, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },
   });
   const css = await readFile(new URL('./fake-zeta/room.css', import.meta.url), 'utf8');
@@ -74,6 +78,7 @@ after(async () => {
 beforeEach(async () => {
   await page?.close();
   errors.length = 0;
+  held = null;
   page = await browser.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (line) => line.type() === 'error' && errors.push(line.text()));
@@ -87,7 +92,7 @@ const characterInput = () => zeta.getByLabel('이브의 말이나 행동');
 /** 바로 찍으면 틀 안의 마지막 변화가 아직 그려지지 않았을 수 있다. */
 async function shot(name: string) {
   await page.waitForTimeout(100);
-  await page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
+  await page.screenshot({ path: fileURLToPath(new URL(`./shots/${name}.png`, import.meta.url)) });
 }
 
 async function becomeEve() {
@@ -147,15 +152,13 @@ test('속마음에서 빙의로, 이어 쓰고 돌아오면 제타 입력창이 
   await shot('4-wrote');
 
   await button('Guest로 돌아가기').click();
-  await button('이브로 있었던 동안').waitFor();
+  await zeta.getByText('보내야 이야기에 남아요').waitFor();
   await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
   const filled = '@이브: 늦은 만큼, 천천히 와.\n@내레이터: *우산을 건넨다*';
   assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), filled);
   assert.equal(await zeta.evaluate(() => window.fake.draft()), filled, 'React 쪽 초안도 같아야 보내기가 된다');
   assert.equal(await zeta.getByTestId('chat-send-button').isEnabled(), true);
   assert.deepEqual(await zeta.evaluate(() => window.fake.sent), [], '확장 프로그램은 보내지 않는다');
-
-  await zeta.getByText('보내야 이야기에 남아요').waitFor();
 
   await button('이브로 있었던 동안').click();
   await zeta.locator('.zp-passage', { hasText: 'Guest의 반응' }).waitFor();
@@ -174,7 +177,8 @@ test('새로고침해도 빙의한 글이 같은 메시지에 남아 있다', as
   await becomeEve();
   await writeAsEve('기억해 둬.');
   await button('Guest로 돌아가기').click();
-  await button('이브로 있었던 동안').waitFor();
+  // '이브로 있었던 동안' 단추는 앞 시험이 남긴 것일 수 있어, 돌아온 뒤에만 나오는 말을 기다린다
+  await zeta.getByText('보내야 이야기에 남아요').waitFor();
   await page.reload();
   zeta = page.frames().find((frame) => frame.url().includes('pingpong'))!;
   await button('이브로 있었던 동안').click();
@@ -211,6 +215,19 @@ test('다시 뽑은 답으로 넘기면 보이는 답의 캐릭터를 따른다'
   await button('Next answer').click();
   await button('카이의 속마음').waitFor();
   assert.equal(await zeta.locator('.zp-door').count(), 1);
+});
+
+test('속마음을 연 채 다른 답으로 넘겨도 단추가 남고, 되돌아오면 속마음이 그대로 있다', async () => {
+  await button('이브의 속마음').click();
+  await button('이브로 계속하기').waitFor();
+  await button('Next answer').click();
+  await button('카이의 속마음').waitFor();
+  await button('Next answer').click();
+  await button('이브로 계속하기').waitFor();
+  await zeta.locator('.zp-door').waitFor({ state: 'detached' });
+  await button('Next answer').click();
+  await button('카이의 속마음').click();
+  await button('카이로 계속하기').waitFor();
 });
 
 test('위로 멀리 갔다 와도 빙의한 글이 다시 붙는다', async () => {
@@ -336,6 +353,38 @@ test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나
   await new Promise<void>((ready) => server.listen(port, '127.0.0.1', ready));
   await button('이브의 속마음').click();
   await button('이브로 계속하기').waitFor();
+});
+
+test('중계 서버가 꺼져도 제자리로 돌아오고, 쓴 글은 새로고침한 뒤에도 남는다', async () => {
+  await becomeEve();
+  await writeAsEve('사라지지 마.');
+  const { port } = server.address() as AddressInfo;
+  server.closeAllConnections();
+  await new Promise((closed) => server.close(closed));
+  await button('Guest로 돌아가기').click();
+  await zeta.getByText('있었던 일을 옮겨 적지 못했어요').waitFor();
+  assert.equal(await zeta.getByTestId('composer-input-box').isVisible(), true);
+  assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '');
+  await new Promise<void>((ready) => server.listen(port, '127.0.0.1', ready));
+
+  await page.reload();
+  zeta = page.frames().find((frame) => frame.url().includes('pingpong'))!;
+  await button('이브로 있었던 동안').click();
+  await zeta.locator('.zp-passage', { hasText: '사라지지 마.' }).waitFor();
+});
+
+test('옮겨 적는 사이에 다른 방으로 가면 그 방의 입력창은 건드리지 않는다', async () => {
+  await becomeEve();
+  await writeAsEve('여기까지.');
+  let release = () => {};
+  held = new Promise((done) => (release = done));
+  await button('Guest로 돌아가기').click();
+  await zeta.getByText('있었던 일을 옮겨 적는 중').waitFor();
+  await zeta.evaluate(() => window.fake.go('b'));
+  release();
+  await zeta.getByText('있었던 일을 옮겨 적는 중').waitFor({ state: 'detached' });
+  assert.equal(await zeta.locator('textarea[name="message"]').inputValue(), '');
+  assert.equal(await zeta.getByText('보내야 이야기에').count(), 0);
 });
 
 test('대화방에서 적은 캐릭터 설명이 함께 가고, 빙의한 동안 고쳐도 다음 글부터 쓰인다', async () => {
