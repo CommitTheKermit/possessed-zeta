@@ -17,6 +17,7 @@ const PATHS = {
   down: 'M3.500 6L8 10.500 12.500 6',
   send: 'M4 2.800v10.400l9.500-5.200z',
   ghost: 'M3.500 13.500V6.500a4.500 4.500 0 019 0v7l-1.500-1.300-1.500 1.300L8 12.200l-1.500 1.300L5 12.200zM6.400 6.500v1M9.600 6.500v1',
+  sliders: 'M2 5h6.500M12.500 5H14M2 11h1.500M7.500 11H14M10.500 3a2 2 0 100 4 2 2 0 000-4zM5.500 9a2 2 0 100 4 2 2 0 000-4z',
 } as const;
 
 function icon(name: keyof typeof PATHS): SVGSVGElement {
@@ -49,13 +50,13 @@ export function chip(label: string, onPress: () => void, faceSrc: string | null 
   return button;
 }
 
-/** 캐릭터 설명과 프롬프트를 고치는 창을 여는 단추 */
-export function ghostButton(who: string, onPress: () => void) {
+/** 그림만 있는 단추. 이름은 마우스를 올리면 나온다. */
+export function iconChip(name: keyof typeof PATHS, label: string, onPress: () => void) {
   const button = chip('', onPress);
-  button.classList.add('zp-ghost');
-  button.append(icon('ghost'));
-  button.title = `${who}의 설명과 글 쓰는 법`;
-  button.setAttribute('aria-label', button.title);
+  button.classList.add('zp-chip-icon');
+  button.append(icon(name));
+  button.title = label;
+  button.setAttribute('aria-label', label);
   return button;
 }
 
@@ -104,7 +105,7 @@ export function characterComposer(
   /** 글을 받지 못했으면 false. 쓴 말을 지우지 않는다. */
   onWrite: (wish: string) => Promise<boolean>,
   onLeave: () => void,
-  onSettings: () => void,
+  settings: HTMLElement[],
 ): CharacterComposer {
   const status = note('');
   const input = el('textarea', 'zp-input');
@@ -138,7 +139,7 @@ export function characterComposer(
 
   const box = el('div', 'zp-box', el('span', 'zp-mode', face(faceSrc), who), input, send);
   return {
-    root: el('div', `${OURS} zp-composer`, el('div', 'zp-row', back, ghostButton(who, onSettings), status), box),
+    root: el('div', `${OURS} zp-composer`, el('div', 'zp-row', back, ...settings, status), box),
     status(text, busy) {
       status.textContent = text;
       send.disabled = back.disabled = input.readOnly = busy;

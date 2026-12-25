@@ -218,8 +218,8 @@
   background: radial-gradient(ellipse 620px var(--zp-open) at 50% 50%, transparent 84%, #000 100%);
 }
 
-/* 캐릭터 설명과 프롬프트를 고치는 창 */
-.zp-ghost {
+/* 설정 단추와 창 */
+.zp-chip-icon {
   justify-content: center;
   width: 32px;
   padding: 0;
@@ -295,22 +295,11 @@
 .zp-sheet textarea::placeholder {
   color: var(--zp-white-50);
 }
-.zp-sheet details {
-  margin-top: 20px;
-  border-top: 1px solid var(--zp-line);
-}
-.zp-sheet summary {
-  padding: 16px 0;
-  color: #e5e7eb;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
 .zp-sheet p {
   margin: 0;
 }
-.zp-sheet details section {
-  margin-top: 24px;
+.zp-sheet section {
+  margin-top: 20px;
 }
 .zp-sheet section .zp-chip {
   margin-top: 8px;

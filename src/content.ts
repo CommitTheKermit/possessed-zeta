@@ -8,7 +8,7 @@
  */
 import { relayWriter as writer } from './relay-writer.ts';
 import { act, inZeta, passageOf, peek, possess, type Passage, type Session } from './session.ts';
-import { openSheet } from './sheet.ts';
+import { openAbout, openPrompts } from './sheet.ts';
 import { toZetaInput } from './speech.ts';
 import { loadPassages, savePassage } from './store.ts';
 import {
@@ -19,7 +19,7 @@ import {
   door,
   eyeText,
   folded,
-  ghostButton,
+  iconChip,
   nameWith,
   note,
   thread,
@@ -177,6 +177,12 @@ function place(item: HTMLElement, name: string, piece: Piece | null) {
   parent.insertBefore(next, before);
 }
 
+/** 인물마다 따로인 설정과 모두 함께 쓰는 설정은 단추가 다르다. */
+const settings = (who: string) => [
+  iconChip('ghost', `${who}의 설명`, () => void openAbout(who)),
+  iconChip('sliders', '글 쓰는 법', () => void openPrompts()),
+];
+
 function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
   if (session.kind !== 'zeta' || !anchor || !zeta.isLatest(item) || zeta.isStreaming()) return null;
   const speaker = lastSpeaker();
@@ -187,7 +193,7 @@ function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
     draw: () =>
       door(
         chip(`${speaker.who}의 속마음`, () => openPeek(anchor), speaker.face, waiting),
-        ghostButton(speaker.who, () => void openSheet(speaker.who)),
+        ...settings(speaker.who),
         note(message),
       ),
   };
@@ -239,7 +245,7 @@ function attachComposer() {
     return;
   }
   const { who, me } = scene;
-  composer ??= characterComposer(who, me, face, write, leave, () => void openSheet(who));
+  composer ??= characterComposer(who, me, face, write, leave, settings(who));
   composer.status(message, waiting);
   composer.root.style.setProperty('--zp-accent', zeta.accent());
   const zetaBox = zeta.composer();

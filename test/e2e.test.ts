@@ -83,7 +83,6 @@ beforeEach(async () => {
 });
 
 const button = (name: string) => zeta.getByRole('button', { name, exact: true });
-const settings = (who: string) => button(`${who}의 설명과 글 쓰는 법`);
 const characterInput = () => zeta.getByLabel('이브의 말이나 행동');
 const shot = (name: string) => page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
 
@@ -288,8 +287,8 @@ test('중계 서버가 꺼져 있어도 화면에는 이야기 안의 말만 나
 });
 
 test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙의한 동안 고쳐도 다음 글부터 쓰인다', async () => {
-  await settings('이브').click();
-  const about = zeta.getByLabel('이브의 설명', { exact: false }).and(zeta.locator('textarea'));
+  await button('이브의 설명').click();
+  const about = zeta.locator('.zp-sheet textarea'); // 칸이 하나뿐이다
   await about.waitFor();
   assert.equal(await about.evaluate((input) => document.activeElement === input), true);
   await shot('8-sheet');
@@ -302,7 +301,7 @@ test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙
 
   await becomeEve();
   assert.equal(received.scene.about, '북쪽에서 온 용병.');
-  await settings('이브').click();
+  await button('이브의 설명').click();
   assert.equal(await about.inputValue(), '북쪽에서 온 용병.');
   await about.fill('남쪽에서 온 용병.');
   await page.keyboard.press('Escape');
@@ -320,14 +319,12 @@ test('대화방에서 적은 캐릭터 설명은 그 캐릭터에만 붙고, 빙
 });
 
 test('대화방에서 프롬프트를 고치면 다음 글부터 쓰이고, 기본으로 되돌릴 수 있다', async () => {
-  const open = async () => {
-    await settings('이브').click();
-    await zeta.getByText('글 쓰는 법', { exact: true }).click();
-  };
-  const field = (name: string) => zeta.locator('.zp-sheet details section', { hasText: name }).locator('textarea');
+  const open = () => button('글 쓰는 법').click();
+  const field = (name: string) => zeta.locator('.zp-sheet section', { hasText: name }).locator('textarea');
   const reset = button('기본으로 되돌리기');
   await open();
-  const shown = await zeta.locator('.zp-sheet details textarea').evaluateAll((all) => all.map((input) => (input as HTMLTextAreaElement).value));
+  await zeta.locator('.zp-sheet').waitFor();
+  const shown = await zeta.locator('.zp-sheet textarea').evaluateAll((all) => all.map((input) => (input as HTMLTextAreaElement).value));
   assert.deepEqual(shown, Object.values(DEFAULTS), '지금 쓰는 글이 그대로 보인다');
   assert.equal(await reset.count(), 0);
 
@@ -342,6 +339,7 @@ test('대화방에서 프롬프트를 고치면 다음 글부터 쓰이고, 기�
 
   await page.setViewportSize({ width: 375, height: 700 });
   await open();
+  await zeta.locator('.zp-sheet').waitFor();
   await shot('10-sheet-narrow');
   assert.equal(await zeta.evaluate(() => document.querySelector('.zp-sheet > div')!.scrollWidth <= document.querySelector('.zp-sheet > div')!.clientWidth), true);
   await reset.click();
