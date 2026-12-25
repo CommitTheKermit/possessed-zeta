@@ -1,4 +1,5 @@
 /** 중계 서버를 이 컴퓨터에서 켠다: npm run relay */
+import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { claudeWriter, DEFAULT_MODEL } from './claude.ts';
 import { fileLedger } from './file-ledger.ts';
@@ -11,7 +12,7 @@ if (!ANTHROPIC_API_KEY) {
   process.exit(1);
 }
 
-const file = new URL('../logs/calls.jsonl', import.meta.url).pathname;
+const file = fileURLToPath(new URL('../logs/calls.jsonl', import.meta.url));
 const client = new Anthropic();
 const ledger = fileLedger(file, Number(DAILY_USD));
 nodeServer(relay((prompts) => claudeWriter(client, MODEL, ledger, prompts))).listen(Number(PORT), '127.0.0.1', () => {
