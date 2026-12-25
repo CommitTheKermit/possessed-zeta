@@ -10,7 +10,7 @@ import { relayWriter as writer } from './relay-writer.ts';
 import { act, inZeta, passageOf, peek, possess, type Passage, type Session } from './session.ts';
 import { openAbout, openPrompts } from './sheet.ts';
 import { toZetaInput } from './speech.ts';
-import { loadPassages, savePassage } from './store.ts';
+import { keyOf, loadPassages, savePassage, type Passages } from './store.ts';
 import {
   actions,
   blink,
@@ -18,10 +18,12 @@ import {
   chip,
   door,
   eyeText,
+  faceChip,
   folded,
   iconChip,
   nameWith,
   note,
+  past,
   thread,
   type CharacterComposer,
 } from './view.ts';
@@ -31,7 +33,9 @@ import * as zeta from './zeta.ts';
 const SEND_TIP = '보내야 이야기에 남아요. 고쳐도 됩니다.';
 
 let session: Session = inZeta;
-let passages = new Map<string, Passage>();
+let passages: Passages = new Map();
+/** 여럿이 나온 답에서 고른 캐릭터. 고르지 않았으면 마지막에 나온 캐릭터를 상대한다. */
+let chosen: string | null = null;
 /** 속마음을 연 순간의 장면. 빙의가 끝날 때까지 바꾸지 않는다. */
 let scene: Scene | null = null;
 let face: string | null = null;
@@ -64,9 +68,7 @@ async function ask<T>(waitingText: string, job: () => Promise<T>, then: (answer:
   }
 }
 
-function openPeek(anchor: string) {
-  const speaker = lastSpeaker();
-  if (!speaker) return;
+function openPeek(anchor: string, speaker: Speaker) {
   const now = readScene(speaker.who);
   scene = now;
   face = speaker.face;
@@ -120,8 +122,8 @@ async function write(wish: string) {
 function leave() {
   const now = scene;
   if (!now || session.kind !== 'possessing') return;
-  const { anchor, paragraphs, wishes } = session;
-  const passage = passageOf(session, passages.get(anchor));
+  const { paragraphs, wishes } = session;
+  const passage = passageOf(session, passages.get(keyOf(session)));
   void ask(
     '제자리로 돌아오는 중',
     async () => (passage ? writer.handBack(now, paragraphs, wishes) : []),
@@ -139,16 +141,31 @@ function leave() {
   );
 }
 
+/** 저장을 기다리는 사이에 화면을 다시 그려도 보이게, 먼저 넣고 저장한다. */
 async function keep(passage: Passage) {
+  passages.set(keyOf(passage), passage);
   await savePassage(passage);
-  passages.set(passage.anchor, passage);
 }
 
 // ---- 장면 읽기 ----
 
-function lastSpeaker(): { who: string; face: string | null } | null {
-  const turn = zeta.items().flatMap(zeta.turnsIn).findLast((turn) => !turn.mine && turn.who !== null);
-  return turn?.who ? { who: turn.who, face: turn.face } : null;
+type Speaker = { who: string; face: string | null };
+
+/** 가장 최근에 캐릭터가 말한 칸에서, 말한 캐릭터를 나온 차례대로 한 번씩 */
+function speakers(): Speaker[] {
+  const speakersIn = (item: HTMLElement) => {
+    const found = new Map<string, Speaker>();
+    for (const { mine, who, face } of zeta.turnsIn(item)) {
+      if (!mine && who !== null && !found.has(who)) found.set(who, { who, face });
+    }
+    return [...found.values()];
+  };
+  return zeta.items().map(speakersIn).findLast((found) => found.length > 0) ?? [];
+}
+
+function choose(who: string) {
+  chosen = who;
+  attach();
 }
 
 /** 제타는 화면 가까이에 있는 대화만 그려 둔다. 여기서 읽는 것도 그만큼이다. */
@@ -185,14 +202,19 @@ const settings = (who: string) => [
 
 function doorPiece(item: HTMLElement, anchor: string | null): Piece | null {
   if (session.kind !== 'zeta' || !anchor || !zeta.isLatest(item) || zeta.isStreaming()) return null;
-  const speaker = lastSpeaker();
+  const all = speakers();
+  const speaker = all.find(({ who }) => who === chosen) ?? all.at(-1);
   if (!speaker) return null;
   return {
     mark: `${speaker.who}:${anchor}:${waiting}:${message}`,
     before: zeta.toolsIn(item),
     draw: () =>
       door(
-        chip(`${speaker.who}의 속마음`, () => openPeek(anchor), speaker.face, waiting),
+        ...all.map((one) =>
+          one === speaker
+            ? chip(`${one.who}의 속마음`, () => openPeek(anchor, one), one.face, waiting)
+            : faceChip(one.who, () => choose(one.who), one.face, waiting),
+        ),
         ...settings(speaker.who),
         note(message),
       ),
@@ -218,8 +240,9 @@ function threadPiece(anchor: string | null): Piece | null {
 }
 
 function passagePiece(anchor: string | null): Piece | null {
-  const passage = anchor ? passages.get(anchor) : undefined;
-  return passage ? { mark: `${passage.paragraphs.length}`, draw: () => folded(passage) } : null;
+  const here = [...passages.values()].filter((passage) => passage.anchor === anchor);
+  if (here.length === 0) return null;
+  return { mark: here.map(({ paragraphs }) => paragraphs.length).join(), draw: () => past(...here.map(folded)) };
 }
 
 function attach() {
@@ -255,7 +278,7 @@ function attachComposer() {
 /** 다른 방으로 가면 대화 목록이 새로 생긴다. 쓰던 글은 남기고 원래 화면으로 돌린다. */
 function leaveIfRoomChanged() {
   if (session.kind === 'zeta' || zeta.log() === home) return;
-  const passage = passageOf(session, passages.get(session.anchor));
+  const passage = passageOf(session, passages.get(keyOf(session)));
   session = inZeta;
   if (passage) void keep(passage);
 }

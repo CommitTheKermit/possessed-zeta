@@ -36,7 +36,7 @@ export function act(session: Session, wish: string, written: string[]): Session 
 
 /**
  * 돌아올 때 남길 글. 아무것도 하지 않고 돌아오면 남길 것이 없다.
- * 같은 메시지에서 또 빙의했으면 앞서 남긴 글(earlier) 뒤에 잇는다.
+ * 같은 메시지에서 같은 캐릭터가 또 되었으면 앞서 남긴 글(earlier) 뒤에 잇는다.
  */
 export function passageOf(session: Session, earlier?: Passage): Passage | null {
   if (session.kind !== 'possessing' || session.wishes.length === 0) return null;

@@ -35,6 +35,13 @@ const rooms: Record<string, Message[]> = {
     ),
   ],
   b: [message(1, [{ side: 'left', who: '로웰', text: '어서 와.' }])],
+  c: [
+    message(1, [{ side: 'right', who: 'Guest', text: '울타리 쪽을 살핀다' }]),
+    message(2, [
+      { side: 'left', who: '마르티나 페르나', text: '*땀을 닦는다* 어머, 사람이네.' },
+      { side: 'left', who: '리나 페르나', text: '*눈을 가늘게 뜬다* 엄마, 말 걸지 마.' },
+    ]),
+  ],
 };
 
 const Stars = ({ text }: { text: string }) => (

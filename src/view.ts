@@ -60,6 +60,15 @@ export function iconChip(name: keyof typeof PATHS, label: string, onPress: () =>
   return button;
 }
 
+/** 고르지 않은 캐릭터. 얼굴만 보이고, 누르면 그 캐릭터를 상대한다. */
+export function faceChip(who: string, onPress: () => void, src: string | null, disabled: boolean) {
+  const button = chip(src ? '' : who.slice(0, 1), onPress, src, disabled);
+  button.classList.add('zp-chip-icon');
+  button.title = who;
+  button.setAttribute('aria-label', `${who} 고르기`);
+  return button;
+}
+
 const paragraph = (text: string) =>
   el('p', '', ...toPieces(text).map(({ kind, text }) => (kind === 'action' ? el('em', '', text) : text)));
 
@@ -69,6 +78,7 @@ export function eyeText(paragraphs: string[]): HTMLElement {
 }
 
 export const thread = (...children: Child[]) => el('div', `${OURS} zp-thread`, ...children);
+export const past = (...children: Child[]) => el('div', OURS, ...children);
 export const door = (...children: Child[]) => el('div', `${OURS} zp-door`, ...children);
 export const actions = (...children: Child[]) => el('div', 'zp-actions', ...children);
 export const note = (text: string) => el('span', 'zp-note', text);
@@ -85,7 +95,7 @@ export function folded({ who, paragraphs }: Passage): HTMLElement {
     body.hidden = !body.hidden;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
   });
-  return el('div', `${OURS} zp-passage`, toggle, body);
+  return el('div', 'zp-passage', toggle, body);
 }
 
 /** 이름 끝 받침에 맞는 조사를 붙인다. 'ㄹ' 받침 뒤에는 '로' 가 온다. */

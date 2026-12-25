@@ -6,17 +6,18 @@ const PROMPTS = 'prompts';
 const PASSAGES = 'passages';
 const ABOUT = 'about';
 
-/** 제타의 메시지 하나에 글 하나가 붙는다. */
-type Saved = Record<string, Passage>;
+/** 제타의 메시지 하나에, 그때 된 캐릭터마다 글 하나가 붙는다. */
+export type Passages = Map<string, Passage>;
+export const keyOf = ({ anchor, who }: { anchor: string; who: string }) => `${anchor}:${who}`;
 
-export async function loadPassages(): Promise<Map<string, Passage>> {
-  const saved = (await chrome.storage.local.get(PASSAGES))[PASSAGES] as Saved | undefined;
-  return new Map(Object.entries(saved ?? {}));
+export async function loadPassages(): Promise<Passages> {
+  const saved = (await chrome.storage.local.get(PASSAGES))[PASSAGES] as Record<string, Passage> | undefined;
+  return new Map(Object.values(saved ?? {}).map((passage) => [keyOf(passage), passage]));
 }
 
 export async function savePassage(passage: Passage): Promise<void> {
   const saved = await loadPassages();
-  saved.set(passage.anchor, passage);
+  saved.set(keyOf(passage), passage);
   await chrome.storage.local.set({ [PASSAGES]: Object.fromEntries(saved) });
 }
 

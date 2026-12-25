@@ -84,7 +84,11 @@ beforeEach(async () => {
 
 const button = (name: string) => zeta.getByRole('button', { name, exact: true });
 const characterInput = () => zeta.getByLabel('이브의 말이나 행동');
-const shot = (name: string) => page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
+/** 바로 찍으면 틀 안의 마지막 변화가 아직 그려지지 않았을 수 있다. */
+async function shot(name: string) {
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: new URL(`./shots/${name}.png`, import.meta.url).pathname });
+}
 
 async function becomeEve() {
   await button('이브의 속마음').click();
@@ -242,6 +246,47 @@ test('빙의한 채 다른 방으로 가면 제타 입력창이 돌아온다', a
   assert.equal(await zeta.getByTestId('composer-input-box').isVisible(), true);
   await zeta.evaluate(() => window.fake.go('a'));
   await button('이브로 있었던 동안').waitFor();
+});
+
+test('여럿이 나온 답에서는 상대할 캐릭터를 고르고, 남는 글도 따로 붙는다', async () => {
+  const [martina, lina] = ['마르티나 페르나', '리나 페르나'];
+  const asCharacter = async (who: string, text: string) => {
+    await button(`${who}의 속마음`).click();
+    await button(`${who}로 계속하기`).click();
+    const input = zeta.getByLabel(`${who}의 말이나 행동`);
+    await input.fill(text);
+    await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+    await input.press('Enter');
+    await zeta.locator('.zp-text p', { hasText: text }).waitFor();
+    assert.equal(received.scene.who, who);
+    await button('Guest로 돌아가기').click();
+    await button(`${who}로 있었던 동안`).waitFor();
+    await zeta.locator('.zp-lids').waitFor({ state: 'detached' });
+  };
+  await zeta.evaluate(() => window.fake.go('c'));
+  await button(`${lina}의 속마음`).waitFor(); // 마지막에 나온 캐릭터
+  assert.equal(await button(`${martina}의 속마음`).count(), 0);
+
+  await button(`${martina} 고르기`).click();
+  await button(`${lina} 고르기`).waitFor();
+  await shot('11-two-speakers');
+  await button(`${martina}의 설명`).click();
+  await zeta.locator('.zp-sheet textarea').fill('리나의 엄마.');
+  await button('닫기').click();
+  await asCharacter(martina, '길을 잃었나요?');
+  assert.equal(received.scene.about, '리나의 엄마.');
+
+  await button(`${lina} 고르기`).click();
+  await asCharacter(lina, '가까이 오지 마.');
+  assert.equal(received.scene.about, '');
+  await button(`${martina}로 있었던 동안`).click();
+  const passage = (text: string) => zeta.locator('.zp-passage', { hasText: text });
+  assert.match((await passage('길을 잃었나요?').textContent())!, /^마르티나 페르나로 있었던 동안/);
+  assert.match((await passage('가까이 오지 마.').textContent())!, /^리나 페르나로 있었던 동안/);
+  await shot('12-two-passages');
+  await page.setViewportSize({ width: 375, height: 700 });
+  await shot('13-two-narrow');
+  assert.deepEqual(errors, []);
 });
 
 test('한글을 조합하는 중의 Enter 로는 보내지 않는다', async () => {

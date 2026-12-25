@@ -224,6 +224,12 @@
   width: 32px;
   padding: 0;
 }
+.zp-chip-icon .zp-face {
+  opacity: 0.6;
+}
+.zp-chip-icon:hover .zp-face {
+  opacity: 1;
+}
 .zp-sheet {
   width: min(560px, 100% - 32px);
   max-width: none;
