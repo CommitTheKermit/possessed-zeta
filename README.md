@@ -31,9 +31,11 @@
 
 ## 설치
 
-Node.js 23.6 이상과 크롬 123 이상이 필요합니다. 이 저장소를 내려받은 폴더에서 실행합니다.
+Node.js 23.6 이상과 크롬 123 이상이 필요합니다. 저장소를 내려받아 그 폴더에서 만듭니다.
 
 ```bash
+git clone https://github.com/CommitTheKermit/possessed-zeta.git
+cd possessed-zeta
 npm install && npm run build
 ```
 
