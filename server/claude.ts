@@ -1,34 +1,35 @@
-/** Claude 가 쓰는 글쓴이. 부르기 전에 하루 한도를 보고, 부른 뒤에는 늘 기록한다. */
+/** Claude 가 쓰는 글쓴이. 부르기 전에 길이와 하루 한도를 보고, 부른 것은 늘 기록한다. */
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Prompts } from '../src/prompts.ts';
 import { fromZetaInput } from '../src/speech.ts';
-import { WriterError, type Job, type Scene, type Writer } from '../src/writer.ts';
-import { costOf, inputOf, type Ledger } from './ledger.ts';
+import { MAX_LENGTH, TOO_LONG, WriterError, type Job, type Scene, type Writer } from '../src/writer.ts';
+import { costOf, guessCost, inputOf, type Call, type Ledger } from './ledger.ts';
 import { actTask, DECLINED, handBackTask, openTask, peekTask, rules, sceneText } from './prompts.ts';
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 
 /** 크롬은 30초 넘게 답이 없는 확장 프로그램의 요청을 끊는다. */
 const TIMEOUT = 28_000;
+const MAX_OUTPUT = 4000;
 
 export function claudeWriter(client: Anthropic, model: string, ledger: Ledger, prompts: Prompts): Writer {
   async function ask(job: Job, scene: Scene, task: string): Promise<string> {
-    if (await ledger.isSpent()) throw new WriterError('오늘은 여기까지 볼 수 있어요. 내일 다시 이어져요.');
+    const system = rules(prompts, scene);
+    const story = sceneText(scene);
+    const all = system + story + task;
+    if (all.length > MAX_LENGTH) throw new WriterError(TOO_LONG);
 
     const started = Date.now();
-    const record = (result: string, message?: Anthropic.Beta.BetaMessage) =>
-      ledger.record({
-        at: new Date(started).toISOString(),
-        job,
-        model: message?.model ?? model,
-        input: message ? inputOf(message.usage) : 0,
-        output: message?.usage.output_tokens ?? 0,
-        ms: Date.now() - started,
-        usd: message ? priceOf(message) : 0,
-        result,
-      });
+    const at = new Date(started).toISOString();
+    const guess: Call = { at, job, model, input: 0, output: 0, ms: 0, usd: guessCost(model, all, MAX_OUTPUT), result: 'pending' };
+    const settle = await ledger.reserve(guess);
+    if (!settle) throw new WriterError('오늘은 여기까지 볼 수 있어요. 내일 다시 이어져요.');
 
-    const message = await send(client, model, rules(prompts, scene), scene, task).catch(async (error: Error) => {
+    // 답을 받지 못했으면 돈이 나갔는지 알 수 없어, 어림한 값을 그대로 둔다
+    const record = (result: string, message?: Anthropic.Beta.BetaMessage) =>
+      settle({ ...guess, ms: Date.now() - started, result, ...(message && usedBy(message)) });
+
+    const message = await send(client, model, system, story, task).catch(async (error: Error) => {
       await record(error.constructor.name);
       throw error;
     });
@@ -55,11 +56,11 @@ export function claudeWriter(client: Anthropic, model: string, ledger: Ledger, p
   };
 }
 
-function send(client: Anthropic, model: string, system: string, scene: Scene, task: string) {
+function send(client: Anthropic, model: string, system: string, story: string, task: string) {
   return client.beta.messages.create(
     {
       model,
-      max_tokens: 4000,
+      max_tokens: MAX_OUTPUT,
       output_config: { effort: 'low' }, // 기다리는 시간을 줄인다
       system,
       messages: [
@@ -67,7 +68,7 @@ function send(client: Anthropic, model: string, system: string, scene: Scene, ta
           role: 'user',
           content: [
             // 한 번 빙의하는 동안 대화는 그대로라서, 두 번째 부탁부터는 싸게 읽는다
-            { type: 'text', text: sceneText(scene), cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: story, cache_control: { type: 'ephemeral' } },
             { type: 'text', text: task },
           ],
         },
@@ -78,6 +79,13 @@ function send(client: Anthropic, model: string, system: string, scene: Scene, ta
     { timeout: TIMEOUT, maxRetries: 0 },
   );
 }
+
+const usedBy = (message: Anthropic.Beta.BetaMessage) => ({
+  model: message.model,
+  input: inputOf(message.usage),
+  output: message.usage.output_tokens,
+  usd: priceOf(message),
+});
 
 /** 다른 모델이 이어받았으면 시도마다 사용량이 따로 온다. */
 function priceOf({ model, usage }: Anthropic.Beta.BetaMessage): number {

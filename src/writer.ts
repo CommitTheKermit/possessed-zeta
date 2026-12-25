@@ -24,6 +24,10 @@ export type Job = keyof Writer;
 /** 화면에 그대로 보여 줄 수 있는 까닭. 이야기에서 깨지 않게 AI, 서버, 돈 이야기는 쓰지 않는다. */
 export class WriterError extends Error {}
 
+/** 한 번에 다룰 수 있는 글자 수. 중계 서버가 받을 때와, 이름을 채워 Claude 에게 보낼 때 모두 본다. */
+export const MAX_LENGTH = 60_000;
+export const TOO_LONG = '이야기가 너무 길어 들여다볼 수 없어요.';
+
 /** 확장 프로그램이 중계 서버에 보내는 부탁. args 는 Writer 의 인자 그대로다. */
 export type Ask = { args: unknown[]; prompts: Prompts };
 

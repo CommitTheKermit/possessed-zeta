@@ -85,15 +85,36 @@ test('Claude 가 오류를 내도 기록하고, 다시 부르지 않는다', asy
   await assert.rejects(writer.peek(scene));
   assert.equal(requests.length, 1);
   assert.equal(calls()[0]!.result, 'OverloadedError');
+  assert.ok(calls()[0]!.usd > 0, '돈이 나갔는지 모르면 어림한 값으로 센다');
 });
 
 test('하루 한도를 넘으면 부르지 않고, 다음 날 다시 열린다', async () => {
-  const { writer, requests, file } = setup('*생각*', { dailyUsd: 0.01 });
+  const { writer, requests, calls, file } = setup('*생각*', { dailyUsd: 0.01 });
   await writer.peek(scene);
   await assert.rejects(writer.peek(scene), /오늘은 여기까지/);
   assert.equal(requests.length, 1);
   const tomorrow = () => new Date(Date.now() + 86_400_000);
-  assert.equal(await fileLedger(file, 0.01, tomorrow).isSpent(), false);
+  assert.ok(await fileLedger(file, 0.01, tomorrow).reserve(calls()[0]!));
+});
+
+test('한꺼번에 온 부탁도 하루 한도에서 멈춘다', async () => {
+  const { writer, requests } = setup('*생각*', { dailyUsd: 0.5 });
+  const results = await Promise.allSettled(Array.from({ length: 100 }, () => writer.peek(scene)));
+  const passed = results.filter(({ status }) => status === 'fulfilled').length;
+  assert.equal(requests.length, passed);
+  assert.ok(0 < passed && passed < 10, `${passed}건이 통과했다`);
+});
+
+test('하루 한도를 숫자가 아닌 것으로 적으면 부르지 않는다', async () => {
+  const { writer, requests } = setup('*생각*', { dailyUsd: Number('$1') });
+  await assert.rejects(writer.peek(scene), /오늘은 여기까지/);
+  assert.equal(requests.length, 0);
+});
+
+test('이름을 채운 뒤에도 너무 길면 부르지 않는다', async () => {
+  const { writer, requests } = setup('*생각*', { prompts: { ...DEFAULTS, rules: '{캐릭터}'.repeat(5000) } });
+  await assert.rejects(writer.peek({ ...scene, who: '이'.repeat(100) }), /너무 길어/);
+  assert.equal(requests.length, 0);
 });
 
 test('Haiku 에는 거절을 이어받을 모델을 붙이지 않는다', async () => {
@@ -109,6 +130,12 @@ test('모르는 모델은 비싼 쪽으로 어림한다', () => {
   assert.ok(costOf('claude-unknown', usage) > costOf('claude-opus-5-6', usage));
 });
 
+test('Haiku 는 입력이 10만 토큰을 넘으면 다섯 배로 센다', () => {
+  const cost = (input_tokens: number) => costOf('claude-haiku-5-5', { ...usage, cache_read_input_tokens: 0, input_tokens, output_tokens: 0 });
+  assert.equal(cost(100_000).toFixed(4), '0.0100');
+  assert.equal(cost(200_000).toFixed(4), '0.1000');
+});
+
 test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async () => {
   const handle = relay(() => sampleWriter);
   const ask = (path: string, origin: string, args: unknown[] = [scene]) => {
@@ -118,6 +145,9 @@ test('중계 서버는 확장 프로그램에서 온 부탁만 받는다', async
   assert.equal((await ask('peek', 'https://example.com')).status, 403);
   assert.equal((await ask('constructor', 'chrome-extension://abc')).status, 404);
   assert.equal((await ask('peek', 'chrome-extension://abc', ['가'.repeat(60_000)])).status, 413);
+  for (const wrong of [null, {}, { ...scene, who: '이'.repeat(101) }, { ...scene, talk: undefined }]) {
+    assert.equal((await ask('peek', 'chrome-extension://abc', [wrong])).status, 400);
+  }
   for (const path of ['peek', 'functions/v1/relay/peek']) {
     assert.match(await (await ask(path, 'chrome-extension://abc')).text(), /이브의 속마음/);
   }
